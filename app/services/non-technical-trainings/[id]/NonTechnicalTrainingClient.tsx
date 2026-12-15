@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { createEnquiry } from '@/app/services/enquiryService';
+import { useEffect, useState } from 'react';
+import { createEnquiry, readReferralCodeFromLocation } from '@/app/services/enquiryService';
+import { logger } from '@/app/lib/logger';
 
 interface TrainingCourse {
   id: string;
@@ -29,6 +30,12 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
   });
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [payCurrency, setPayCurrency] = useState<'myr' | 'usd'>('myr');
+
+  useEffect(() => {
+    setReferralCode(readReferralCodeFromLocation());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +52,12 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
       await createEnquiry({
         ...formData,
         message: inquiryMessage,
-        status: 'new'
+        status: 'new',
+        submission_type: 'training_enquiry',
+        referral_code: referralCode,
+        training_table: 'non_technical_trainings',
+        training_id: course.id,
+        training_title: course.title,
       });
       setStatus('success');
       setFormData({
@@ -57,7 +69,7 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
         status: 'new'
       });
     } catch (error) {
-      console.error('Error submitting enquiry:', error);
+      logger.error('Error submitting enquiry:', error);
       setStatus('error');
       setErrorMessage('Failed to send message. Please try again later.');
     }
@@ -84,6 +96,7 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
           title: course.title,
           description: course.description,
           price: course.price,
+          currency: payCurrency,
           serviceId: course.id,
           serviceType: 'non-technical-training'
         }),
@@ -101,7 +114,7 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
         throw new Error('No checkout URL received');
       }
     } catch (error) {
-      console.error('Error creating checkout session:', error);
+      logger.error('Error creating checkout session:', error);
       setStatus('error');
       setErrorMessage('Payment system is currently unavailable. Please contact us directly.');
     }
@@ -238,7 +251,21 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
             <div className="bg-gray-50 p-6 rounded-lg">
               {course.price && (
                 <div className="mb-8">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-4">RM {course.price.toFixed(2)}</h3>
+                  <h3 className="text-2xl font-bold text-gray-900 mb-3">
+                    {payCurrency === 'usd' ? 'USD' : 'RM'} {course.price.toFixed(2)}
+                  </h3>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">Pay in</label>
+                  <select
+                    value={payCurrency}
+                    onChange={(e) => setPayCurrency(e.target.value as 'myr' | 'usd')}
+                    className="mb-3 w-full rounded-md border border-gray-300 p-2 text-sm"
+                  >
+                    <option value="myr">MYR (RM)</option>
+                    <option value="usd">USD ($)</option>
+                  </select>
+                  <p className="mb-3 text-xs text-gray-500">
+                    Amount is charged in the selected currency with no automatic conversion.
+                  </p>
                   <button 
                     onClick={handlePayment}
                     className="w-full bg-green-600 text-white px-8 py-3 rounded-md font-semibold hover:bg-green-700 transition-colors"

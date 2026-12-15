@@ -20,22 +20,22 @@ function formatDate(value: string) {
 
 export default function NewsPageClient({ posts }: { posts: NewsRecord[] }) {
   return (
-    <main className="min-h-screen bg-background">
+    <main className="bg-background">
       <section className="border-b border-border/60 bg-muted/30">
-        <div className="container mx-auto px-4 py-14 sm:py-16 lg:py-20">
+        <div className="container mx-auto px-4 py-6 sm:py-8">
           <div className="mx-auto max-w-3xl text-center">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
+              transition={{ duration: 0.35 }}
             >
-              <Badge variant="outline" className="mb-4">
+              <Badge variant="outline" className="mb-2">
                 KMTCS Updates
               </Badge>
-              <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground mb-4">
+              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground mb-2">
                 News &amp; Updates
               </h1>
-              <p className="text-lg text-muted-foreground">
+              <p className="text-sm sm:text-base text-muted-foreground">
                 Company announcements, training highlights, and consulting insights from KM Training &amp;
                 Consulting Services.
               </p>
@@ -44,7 +44,7 @@ export default function NewsPageClient({ posts }: { posts: NewsRecord[] }) {
         </div>
       </section>
 
-      <section className="container mx-auto px-4 py-12 sm:py-14">
+      <section className="container mx-auto px-4 py-6 sm:py-8">
         {posts.length === 0 ? (
           <Card className="border-dashed max-w-2xl mx-auto">
             <CardContent className="py-12 text-center">

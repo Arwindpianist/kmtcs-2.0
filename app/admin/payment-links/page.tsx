@@ -9,12 +9,16 @@ import { logger } from '@/app/lib/logger';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
 type AmountMode = 'total' | 'per_head';
+type Currency = 'myr' | 'usd';
 
 interface TrainingOption {
   id: string;
   title: string;
   training_table: TrainingTable;
   training_label: string;
+  price: number | null;
+  duration: string | null;
+  duration_days: number | null;
 }
 
 interface PaymentLinkRow {
@@ -24,6 +28,8 @@ interface PaymentLinkRow {
   training_title: string;
   amount_mode: AmountMode;
   amount_myr: number;
+  currency?: Currency;
+  duration_days?: number | null;
   payment_link_url: string;
   customer_name: string | null;
   company_name: string | null;
@@ -37,6 +43,7 @@ interface PaymentLinkForm {
   training_table: TrainingTable;
   amount_mode: AmountMode;
   amount_myr: string;
+  currency: Currency;
   customer_name: string;
   company_name: string;
   customer_email: string;
@@ -48,11 +55,21 @@ const initialForm: PaymentLinkForm = {
   training_table: 'technical_trainings',
   amount_mode: 'total',
   amount_myr: '',
+  currency: 'myr',
   customer_name: '',
   company_name: '',
   customer_email: '',
   notes: '',
 };
+
+function currencyLabel(currency?: string | null) {
+  return currency === 'usd' ? 'USD' : 'MYR';
+}
+
+function formatMoney(amount: number, currency?: string | null) {
+  const prefix = currency === 'usd' ? 'USD' : 'RM';
+  return `${prefix} ${Number(amount || 0).toFixed(2)}`;
+}
 
 export default function AdminPaymentLinksPage() {
   const [loading, setLoading] = useState(true);
@@ -82,19 +99,37 @@ export default function AdminPaymentLinksPage() {
       setRows(paymentPayload.data || []);
 
       const technicalTrainings: TrainingOption[] = (technicalPayload.data || []).map(
-        (item: { id: string; title: string }) => ({
+        (item: {
+          id: string;
+          title: string;
+          price?: number | null;
+          duration?: string | null;
+          duration_days?: number | null;
+        }) => ({
           id: item.id,
           title: item.title,
-          training_table: 'technical_trainings',
+          training_table: 'technical_trainings' as const,
           training_label: 'Technical Training',
+          price: item.price ?? null,
+          duration: item.duration ?? null,
+          duration_days: item.duration_days ?? null,
         })
       );
       const nonTechnicalTrainings: TrainingOption[] = (nonTechnicalPayload.data || []).map(
-        (item: { id: string; title: string }) => ({
+        (item: {
+          id: string;
+          title: string;
+          price?: number | null;
+          duration?: string | null;
+          duration_days?: number | null;
+        }) => ({
           id: item.id,
           title: item.title,
-          training_table: 'non_technical_trainings',
+          training_table: 'non_technical_trainings' as const,
           training_label: 'Non-Technical Training',
+          price: item.price ?? null,
+          duration: item.duration ?? null,
+          duration_days: item.duration_days ?? null,
         })
       );
       setTrainings([...technicalTrainings, ...nonTechnicalTrainings]);
@@ -135,6 +170,10 @@ export default function AdminPaymentLinksPage() {
       ...prev,
       training_id: training.id,
       training_table: training.training_table,
+      amount_myr:
+        training.price != null && Number.isFinite(Number(training.price))
+          ? String(Number(training.price))
+          : prev.amount_myr,
     }));
     setTrainingSearch(`${training.title} (${training.training_label})`);
   };
@@ -163,6 +202,7 @@ export default function AdminPaymentLinksPage() {
         body: JSON.stringify({
           ...form,
           amount_myr: Number.parseFloat(form.amount_myr),
+          duration_days: selectedTraining?.duration_days ?? null,
         }),
       });
 
@@ -221,7 +261,7 @@ export default function AdminPaymentLinksPage() {
             <div>
               <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Payment Link Management</h1>
               <p className="text-gray-600 mt-1">
-                Create Stripe payment links per training with total or per-head pricing.
+                Create Stripe payment links per training with total/per-head pricing and MYR or USD.
               </p>
             </div>
             <button
@@ -260,16 +300,38 @@ export default function AdminPaymentLinksPage() {
                         className="block w-full border-b border-gray-100 px-3 py-2 text-left hover:bg-indigo-50 last:border-b-0"
                       >
                         <p className="text-sm font-medium text-gray-900">{training.title}</p>
-                        <p className="text-xs text-gray-500">{training.training_label}</p>
+                        <p className="text-xs text-gray-500">
+                          {training.training_label}
+                          {training.duration_days != null
+                            ? ` · ${training.duration_days} day(s)`
+                            : training.duration
+                              ? ` · ${training.duration}`
+                              : ''}
+                          {training.price != null ? ` · RM ${Number(training.price).toFixed(2)}` : ''}
+                        </p>
                       </button>
                     ))
                   )}
                 </div>
               ) : null}
               {selectedTraining ? (
-                <p className="text-xs text-indigo-700">
-                  Selected: {selectedTraining.title} ({selectedTraining.training_label})
-                </p>
+                <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
+                  <p className="font-medium">
+                    Selected: {selectedTraining.title} ({selectedTraining.training_label})
+                  </p>
+                  <p className="mt-1">
+                    Duration:{' '}
+                    {selectedTraining.duration ||
+                      (selectedTraining.duration_days != null
+                        ? `${selectedTraining.duration_days} day(s)`
+                        : 'Not set')}
+                    {' · '}
+                    Catalog price:{' '}
+                    {selectedTraining.price != null
+                      ? `RM ${Number(selectedTraining.price).toFixed(2)}`
+                      : 'Not set'}
+                  </p>
+                </div>
               ) : null}
             </div>
 
@@ -288,7 +350,22 @@ export default function AdminPaymentLinksPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Amount (MYR) *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Currency *</label>
+                <select
+                  value={form.currency}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, currency: e.target.value as Currency }))
+                  }
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                >
+                  <option value="myr">MYR</option>
+                  <option value="usd">USD</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Amount ({currencyLabel(form.currency)}) *
+                </label>
                 <input
                   type="number"
                   step="0.01"
@@ -298,6 +375,9 @@ export default function AdminPaymentLinksPage() {
                   className="w-full rounded-lg border border-gray-300 px-3 py-2"
                   placeholder="e.g. 1200.00"
                 />
+                <p className="mt-1 text-xs text-gray-500">
+                  Enter the amount already in the selected currency (no FX conversion).
+                </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Customer Name</label>
@@ -358,12 +438,13 @@ export default function AdminPaymentLinksPage() {
               key: 'training_title',
               label: 'Training',
               sortable: true,
-              width: '24%',
+              width: '22%',
               render: (item) => (
                 <div>
                   <p className="font-medium text-gray-900">{item.training_title}</p>
                   <p className="text-xs text-gray-500">
                     {item.training_table === 'technical_trainings' ? 'Technical' : 'Non-Technical'}
+                    {item.duration_days != null ? ` · ${item.duration_days} day(s)` : ''}
                   </p>
                 </div>
               ),
@@ -375,9 +456,12 @@ export default function AdminPaymentLinksPage() {
               width: '14%',
               render: (item) => (
                 <div>
-                  <p className="font-medium text-gray-900">RM {Number(item.amount_myr || 0).toFixed(2)}</p>
+                  <p className="font-medium text-gray-900">
+                    {formatMoney(Number(item.amount_myr || 0), item.currency)}
+                  </p>
                   <p className="text-xs text-gray-500">
-                    {item.amount_mode === 'per_head' ? 'Per Head' : 'Total'}
+                    {item.amount_mode === 'per_head' ? 'Per Head' : 'Total'} ·{' '}
+                    {currencyLabel(item.currency)}
                   </p>
                 </div>
               ),
@@ -398,7 +482,7 @@ export default function AdminPaymentLinksPage() {
               key: 'payment_link_url',
               label: 'Payment Link',
               sortable: false,
-              width: '22%',
+              width: '16%',
               render: (item) => (
                 <button
                   type="button"

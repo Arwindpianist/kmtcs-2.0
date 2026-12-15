@@ -59,6 +59,8 @@ function confirmWithToast(message: string) {
 export default function BrochureReconciliationPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [uploadingBatch, setUploadingBatch] = useState(false);
+  const [batchProgress, setBatchProgress] = useState('');
   const [missingTrainings, setMissingTrainings] = useState<TrainingRow[]>([]);
   const [unlinkedBlobs, setUnlinkedBlobs] = useState<BlobRow[]>([]);
   const [duplicateGroups, setDuplicateGroups] = useState<DuplicateGroup[]>([]);
@@ -164,6 +166,52 @@ export default function BrochureReconciliationPage() {
     }
   };
 
+  const handleBatchUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (files.length === 0) return;
+
+    const pdfFiles = files.filter((file) => file.type === 'application/pdf');
+    if (pdfFiles.length === 0) {
+      toast.error('Only PDF files are allowed.');
+      return;
+    }
+    if (pdfFiles.length !== files.length) {
+      toast.message(`Skipped ${files.length - pdfFiles.length} non-PDF file(s).`);
+    }
+
+    setUploadingBatch(true);
+    let uploaded = 0;
+    let failed = 0;
+
+    try {
+      for (let index = 0; index < pdfFiles.length; index += 1) {
+        const file = pdfFiles[index];
+        setBatchProgress(`Uploading ${index + 1} of ${pdfFiles.length}: ${file.name}`);
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          const response = await fetch('/api/admin/upload-training-brochure', {
+            method: 'POST',
+            body: formData,
+          });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || 'Upload failed');
+          uploaded += 1;
+        } catch (error) {
+          failed += 1;
+          logger.error('Batch brochure upload error:', error);
+        }
+      }
+
+      toast.success(`Uploaded ${uploaded} PDF(s)${failed ? `, ${failed} failed` : ''}.`);
+      await loadState();
+    } finally {
+      setUploadingBatch(false);
+      setBatchProgress('');
+    }
+  };
+
   const purgeAllBrochures = async () => {
     const confirmed = await confirmWithToast(
       'Delete ALL brochure files and clear all training/event brochure links? This cannot be undone.'
@@ -205,6 +253,29 @@ export default function BrochureReconciliationPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6">
+        <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
+          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Batch PDF Upload</h2>
+              <p className="mt-1 text-sm text-gray-600">
+                Upload multiple brochure PDFs at once. They appear under unlinked blobs so you can link each to a training.
+              </p>
+            </div>
+            <label className="inline-flex cursor-pointer items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+              {uploadingBatch ? 'Uploading...' : 'Select PDFs'}
+              <input
+                type="file"
+                accept="application/pdf"
+                multiple
+                disabled={uploadingBatch || busy}
+                onChange={handleBatchUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
+          {batchProgress ? <p className="text-sm text-indigo-700">{batchProgress}</p> : null}
+        </section>
+
         <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-gray-900">Global Purge</h2>

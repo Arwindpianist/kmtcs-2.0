@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FiMail, FiPhone, FiSend } from 'react-icons/fi';
-import { createEnquiry } from '@/app/services/enquiryService';
+import { createEnquiry, readReferralCodeFromLocation } from '@/app/services/enquiryService';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { Card, CardContent } from '@/app/components/ui/card';
@@ -27,7 +27,12 @@ export default function ContactPageClient() {
     setErrorMessage('');
 
     try {
-      await createEnquiry({ ...formData, status: 'new' });
+      await createEnquiry({
+        ...formData,
+        status: 'new',
+        submission_type: 'general',
+        referral_code: readReferralCodeFromLocation(),
+      });
       setStatus('success');
       setFormData({ name: '', email: '', phone: '', company: '', message: '', status: 'new' });
     } catch (error) {

@@ -1,0 +1,338 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { toast } from 'sonner';
+import DataTable from '@/app/components/admin/DataTable';
+import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
+import { logger } from '@/app/lib/logger';
+
+type PartnerStatus = 'pending' | 'approved' | 'rejected' | 'inactive';
+
+interface ReferralPartner {
+  id: string;
+  company_name: string;
+  slug: string;
+  referral_code: string;
+  contact_name: string;
+  email: string;
+  phone: string | null;
+  website: string | null;
+  notes: string | null;
+  status: PartnerStatus;
+  created_at: string;
+}
+
+interface Counts {
+  pending: number;
+  approved: number;
+  rejected: number;
+  inactive: number;
+  total: number;
+}
+
+const statusStyles: Record<PartnerStatus, string> = {
+  pending: 'bg-yellow-100 text-yellow-800',
+  approved: 'bg-green-100 text-green-800',
+  rejected: 'bg-red-100 text-red-800',
+  inactive: 'bg-gray-100 text-gray-700',
+};
+
+export default function AdminReferralsPage() {
+  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<ReferralPartner[]>([]);
+  const [counts, setCounts] = useState<Counts>({
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    inactive: 0,
+    total: 0,
+  });
+  const [editing, setEditing] = useState<ReferralPartner | null>(null);
+  const [editSlug, setEditSlug] = useState('');
+  const [editCode, setEditCode] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    try {
+      const response = await fetch('/api/admin/referral-partners');
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Failed to load partners');
+      setRows(payload.data || []);
+      setCounts(
+        payload.counts || {
+          pending: 0,
+          approved: 0,
+          rejected: 0,
+          inactive: 0,
+          total: 0,
+        }
+      );
+    } catch (error) {
+      logger.error('Admin referrals load error:', error);
+      toast.error('Unable to load referral partners.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const updatePartner = async (
+    id: string,
+    patch: Partial<{ status: PartnerStatus; slug: string; referral_code: string }>
+  ) => {
+    setSaving(true);
+    try {
+      const response = await fetch('/api/admin/referral-partners', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...patch }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Update failed');
+
+      setRows((prev) => prev.map((row) => (row.id === id ? payload.data : row)));
+      toast.success('Referral partner updated.');
+      await loadData();
+      setEditing(null);
+    } catch (error) {
+      logger.error('Update referral partner error:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to update partner.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const partnerPageUrl = (slug: string) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/referral/${slug}`;
+  };
+
+  const copyText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied.`);
+    } catch {
+      toast.error('Unable to copy.');
+    }
+  };
+
+  if (loading) return <AdminTablePageSkeleton />;
+
+  return (
+    <div className="mx-auto max-w-7xl p-4 lg:p-8">
+      <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }}>
+        <div className="mb-6">
+          <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Referral Partners</h1>
+          <p className="mt-1 text-gray-600">
+            Approve partners and share their tracked training link pages for commission attribution.
+          </p>
+        </div>
+      </motion.div>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          { label: 'Pending', value: counts.pending },
+          { label: 'Approved', value: counts.approved },
+          { label: 'Inactive', value: counts.inactive },
+          { label: 'Total', value: counts.total },
+        ].map((card) => (
+          <div key={card.label} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p className="text-xs uppercase tracking-wide text-gray-500">{card.label}</p>
+            <p className="mt-1 text-2xl font-semibold text-gray-900">{card.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {editing ? (
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <h2 className="text-lg font-semibold text-gray-900">
+            Edit partner — {editing.company_name}
+          </h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Slug</label>
+              <input
+                value={editSlug}
+                onChange={(e) => setEditSlug(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Referral code</label>
+              <input
+                value={editCode}
+                onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                updatePartner(editing.id, { slug: editSlug, referral_code: editCode })
+              }
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(null)}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <DataTable
+        data={rows}
+        searchable
+        searchPlaceholder="Search company, contact, email, or code..."
+        pageSize={20}
+        columns={[
+          {
+            key: 'company_name',
+            label: 'Company',
+            sortable: true,
+            render: (item) => (
+              <div>
+                <p className="font-medium text-gray-900">{item.company_name}</p>
+                <p className="text-xs text-gray-500">/{item.slug}</p>
+              </div>
+            ),
+          },
+          {
+            key: 'contact_name',
+            label: 'Contact',
+            sortable: true,
+            render: (item) => (
+              <div>
+                <p className="text-sm text-gray-900">{item.contact_name}</p>
+                <p className="text-xs text-gray-500">{item.email}</p>
+              </div>
+            ),
+          },
+          {
+            key: 'referral_code',
+            label: 'Code',
+            sortable: true,
+            render: (item) => (
+              <button
+                type="button"
+                onClick={() => copyText(item.referral_code, 'Referral code')}
+                className="rounded border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+              >
+                {item.referral_code}
+              </button>
+            ),
+          },
+          {
+            key: 'status',
+            label: 'Status',
+            sortable: true,
+            render: (item) => (
+              <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[item.status]}`}>
+                {item.status}
+              </span>
+            ),
+          },
+          {
+            key: 'created_at',
+            label: 'Applied',
+            sortable: true,
+            render: (item) => new Date(item.created_at).toLocaleDateString('en-GB'),
+          },
+        ]}
+        filters={[
+          {
+            key: 'status',
+            label: 'Status',
+            type: 'select',
+            options: [
+              { value: 'pending', label: 'Pending' },
+              { value: 'approved', label: 'Approved' },
+              { value: 'rejected', label: 'Rejected' },
+              { value: 'inactive', label: 'Inactive' },
+            ],
+          },
+        ]}
+        actions={(item) => (
+          <div className="flex flex-wrap gap-1.5">
+            {item.status === 'pending' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => updatePartner(item.id, { status: 'approved' })}
+                  className="rounded border border-green-600 px-2 py-1 text-xs text-green-700 hover:bg-green-50"
+                >
+                  Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePartner(item.id, { status: 'rejected' })}
+                  className="rounded border border-red-500 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                >
+                  Reject
+                </button>
+              </>
+            ) : null}
+            {item.status === 'approved' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => copyText(partnerPageUrl(item.slug), 'Partner page URL')}
+                  className="rounded border border-indigo-600 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-50"
+                >
+                  Copy page
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.open(partnerPageUrl(item.slug), '_blank', 'noopener,noreferrer')}
+                  className="rounded border border-gray-400 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  Open
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePartner(item.id, { status: 'inactive' })}
+                  className="rounded border border-gray-400 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                >
+                  Deactivate
+                </button>
+              </>
+            ) : null}
+            {item.status === 'inactive' ? (
+              <button
+                type="button"
+                onClick={() => updatePartner(item.id, { status: 'approved' })}
+                className="rounded border border-green-600 px-2 py-1 text-xs text-green-700 hover:bg-green-50"
+              >
+                Reactivate
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(item);
+                setEditSlug(item.slug);
+                setEditCode(item.referral_code);
+              }}
+              className="rounded border border-gray-400 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+            >
+              Edit
+            </button>
+          </div>
+        )}
+        emptyMessage="No referral partners yet."
+      />
+    </div>
+  );
+}

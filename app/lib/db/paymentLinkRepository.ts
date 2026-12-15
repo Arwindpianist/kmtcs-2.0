@@ -2,6 +2,7 @@ import { runNeonQuery } from '@/app/lib/db/neon';
 
 export type PaymentTrainingTable = 'technical_trainings' | 'non_technical_trainings';
 export type PaymentAmountMode = 'total' | 'per_head';
+export type PaymentCurrency = 'myr' | 'usd';
 
 export interface PaymentLinkRecord {
   id: string;
@@ -10,6 +11,8 @@ export interface PaymentLinkRecord {
   training_title: string;
   amount_mode: PaymentAmountMode;
   amount_myr: number;
+  currency: PaymentCurrency;
+  duration_days: number | null;
   stripe_product_id: string;
   stripe_price_id: string;
   stripe_payment_link_id: string;
@@ -52,6 +55,12 @@ export async function ensurePaymentLinkSchema() {
   `);
 
   await runNeonQuery(`
+    ALTER TABLE payment_links
+      ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'myr',
+      ADD COLUMN IF NOT EXISTS duration_days INTEGER
+  `);
+
+  await runNeonQuery(`
     CREATE INDEX IF NOT EXISTS idx_payment_links_training
       ON payment_links (training_table, training_id)
   `);
@@ -76,6 +85,8 @@ export async function createPaymentLinkRecord(
       training_title,
       amount_mode,
       amount_myr,
+      currency,
+      duration_days,
       stripe_product_id,
       stripe_price_id,
       stripe_payment_link_id,
@@ -88,7 +99,7 @@ export async function createPaymentLinkRecord(
     ) VALUES (
       $1, $2, $3, $4, $5,
       $6, $7, $8, $9, $10,
-      $11, $12, $13, $14
+      $11, $12, $13, $14, $15, $16
     )
     RETURNING *
     `,
@@ -98,6 +109,8 @@ export async function createPaymentLinkRecord(
       payload.training_title,
       payload.amount_mode,
       payload.amount_myr,
+      payload.currency || 'myr',
+      payload.duration_days ?? null,
       payload.stripe_product_id,
       payload.stripe_price_id,
       payload.stripe_payment_link_id,

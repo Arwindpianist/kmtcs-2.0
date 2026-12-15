@@ -12,6 +12,7 @@ interface TrainingCourse {
   title: string;
   description: string;
   duration: string;
+  duration_days?: number | null;
   price: number | null;
   objectives: string[];
   course_contents: string;

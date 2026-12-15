@@ -113,7 +113,8 @@ export async function ensureCalendarSchema() {
       ADD COLUMN IF NOT EXISTS brochure_file_name TEXT,
       ADD COLUMN IF NOT EXISTS brochure_file_size BIGINT,
       ADD COLUMN IF NOT EXISTS brochure_mime_type TEXT,
-      ADD COLUMN IF NOT EXISTS brochure_updated_at TIMESTAMPTZ
+      ADD COLUMN IF NOT EXISTS brochure_updated_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS duration_days INTEGER
   `);
 
   await runNeonQuery(`
@@ -123,7 +124,8 @@ export async function ensureCalendarSchema() {
       ADD COLUMN IF NOT EXISTS brochure_file_name TEXT,
       ADD COLUMN IF NOT EXISTS brochure_file_size BIGINT,
       ADD COLUMN IF NOT EXISTS brochure_mime_type TEXT,
-      ADD COLUMN IF NOT EXISTS brochure_updated_at TIMESTAMPTZ
+      ADD COLUMN IF NOT EXISTS brochure_updated_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS duration_days INTEGER
   `);
 
   calendarSchemaReady = true;

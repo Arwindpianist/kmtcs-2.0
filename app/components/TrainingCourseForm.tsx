@@ -7,6 +7,7 @@ interface TrainingCourse {
   title: string;
   description: string;
   duration: string;
+  duration_days: number | null;
   price: number | null;
   objectives: string[];
   course_contents: string;
@@ -46,6 +47,7 @@ export default function TrainingCourseForm({
     title: '',
     description: '',
     duration: '',
+    duration_days: null,
     price: null,
     objectives: [''],
     course_contents: '',
@@ -224,6 +226,26 @@ export default function TrainingCourseForm({
               value={formData.duration}
               onChange={(e) => handleInputChange('duration', e.target.value)}
               placeholder="e.g., 3 days"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Duration (days)
+            </label>
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={formData.duration_days ?? ''}
+              onChange={(e) =>
+                handleInputChange(
+                  'duration_days',
+                  e.target.value ? Number.parseInt(e.target.value, 10) : null
+                )
+              }
+              placeholder="e.g., 2, 3, or 5"
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>

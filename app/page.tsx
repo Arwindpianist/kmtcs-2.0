@@ -7,6 +7,7 @@ import ClientCarousel from './components/ClientCarousel'
 import Testimonials from './components/Testimonials'
 import TrainingCalendar from './components/TrainingCalendar'
 import ContactCTA from './components/ContactCTA'
+import { listCatalogRecords } from './lib/db/catalogRepository'
 import { serverLogger } from './lib/logger'
 
 export const metadata: Metadata = {
@@ -74,66 +75,46 @@ export interface ServiceItem {
 async function fetchServices() {
   try {
     serverLogger.log('Fetching services for home page...');
-    
-    // Get the base URL for API calls
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-    
-    // Fetch all services data using API routes with absolute URLs
-    const [technicalResponse, nonTechnicalResponse, consultingResponse] = await Promise.all([
-      fetch(`${baseUrl}/api/technical-trainings?status=true&limit=3`),
-      fetch(`${baseUrl}/api/non-technical-trainings?status=true&limit=3`),
-      fetch(`${baseUrl}/api/consulting-services?status=true&limit=3`)
+
+    // Read catalog directly during SSG/SSR — avoid HTTP self-fetch (hangs at build when no server listens).
+    const [technical, nonTechnical, consulting] = await Promise.all([
+      listCatalogRecords('technical_trainings', 'true', '3'),
+      listCatalogRecords('non_technical_trainings', 'true', '3'),
+      listCatalogRecords('consulting_services', 'true', '3'),
     ]);
 
-    // Check if responses are ok
-    if (!technicalResponse.ok) {
-      serverLogger.error('Technical trainings API error:', technicalResponse.status, technicalResponse.statusText);
-    }
-    if (!nonTechnicalResponse.ok) {
-      serverLogger.error('Non-technical trainings API error:', nonTechnicalResponse.status, nonTechnicalResponse.statusText);
-    }
-    if (!consultingResponse.ok) {
-      serverLogger.error('Consulting services API error:', consultingResponse.status, consultingResponse.statusText);
-    }
+    if (technical.error) serverLogger.error('Technical trainings error:', technical.error);
+    if (nonTechnical.error) serverLogger.error('Non-technical trainings error:', nonTechnical.error);
+    if (consulting.error) serverLogger.error('Consulting services error:', consulting.error);
 
-    const technicalData = await technicalResponse.json();
-    const nonTechnicalData = await nonTechnicalResponse.json();
-    const consultingData = await consultingResponse.json();
-
-    // Log any errors from the API responses
-    if (technicalData.error) serverLogger.error('Technical trainings error:', technicalData.error);
-    if (nonTechnicalData.error) serverLogger.error('Non-technical trainings error:', nonTechnicalData.error);
-    if (consultingData.error) serverLogger.error('Consulting services error:', consultingData.error);
-
-    // Combine and format the services
     const allServices: ServiceItem[] = [
-      ...(technicalData.data || []).map((item: any) => ({
-        id: item.id,
-        title: item.title,
-        description: item.description || '',
-        price: item.price,
-        duration: item.duration || '',
+      ...((technical.data || []) as Record<string, unknown>[]).map((item) => ({
+        id: String(item.id),
+        title: String(item.title || ''),
+        description: String(item.description || ''),
+        price: item.price == null ? null : Number(item.price),
+        duration: item.duration ? String(item.duration) : '',
         category: 'Technical Training',
-        serviceType: 'technical-training' as const
+        serviceType: 'technical-training' as const,
       })),
-      ...(nonTechnicalData.data || []).map((item: any) => ({
-        id: item.id,
-        title: item.title,
-        description: item.description || '',
-        price: item.price,
-        duration: item.duration || '',
+      ...((nonTechnical.data || []) as Record<string, unknown>[]).map((item) => ({
+        id: String(item.id),
+        title: String(item.title || ''),
+        description: String(item.description || ''),
+        price: item.price == null ? null : Number(item.price),
+        duration: item.duration ? String(item.duration) : '',
         category: 'Non-Technical Training',
-        serviceType: 'non-technical-training' as const
+        serviceType: 'non-technical-training' as const,
       })),
-      ...(consultingData.data || []).map((item: any) => ({
-        id: item.id,
-        title: item.title,
-        description: item.description || '',
-        price: item.price,
-        duration: item.duration || '',
+      ...((consulting.data || []) as Record<string, unknown>[]).map((item) => ({
+        id: String(item.id),
+        title: String(item.title || ''),
+        description: String(item.description || ''),
+        price: item.price == null ? null : Number(item.price),
+        duration: item.duration ? String(item.duration) : '',
         category: 'Consulting',
-        serviceType: 'consulting' as const
-      }))
+        serviceType: 'consulting' as const,
+      })),
     ];
 
     serverLogger.log('Total services found:', allServices.length);

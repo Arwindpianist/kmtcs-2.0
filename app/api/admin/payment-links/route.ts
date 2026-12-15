@@ -6,13 +6,15 @@ import {
   listPaymentLinks,
   setPaymentLinkStatus,
   type PaymentAmountMode,
+  type PaymentCurrency,
   type PaymentTrainingTable,
 } from '@/app/lib/db/paymentLinkRepository';
 import { getCatalogRecordById } from '@/app/lib/db/catalogRepository';
+import { ensureCalendarSchema } from '@/app/lib/db/calendarRepository';
 import { serverLogger } from '@/app/lib/logger';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-  apiVersion: '2022-11-15',
+  apiVersion: '2025-02-24.acacia',
 });
 
 function parsePositiveAmount(value: unknown) {
@@ -27,6 +29,10 @@ function isTrainingTable(value: string): value is PaymentTrainingTable {
 
 function isAmountMode(value: string): value is PaymentAmountMode {
   return value === 'total' || value === 'per_head';
+}
+
+function isCurrency(value: string): value is PaymentCurrency {
+  return value === 'myr' || value === 'usd';
 }
 
 export async function GET(request: NextRequest) {
@@ -48,6 +54,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await ensurePaymentLinkSchema();
+    await ensureCalendarSchema();
 
     if (!process.env.STRIPE_SECRET_KEY) {
       return NextResponse.json({ error: 'Missing Stripe configuration' }, { status: 500 });
@@ -57,7 +64,8 @@ export async function POST(request: NextRequest) {
     const trainingTable = String(body.training_table || '').trim();
     const trainingId = String(body.training_id || '').trim();
     const amountMode = String(body.amount_mode || '').trim();
-    const amount = parsePositiveAmount(body.amount_myr);
+    const currencyRaw = String(body.currency || 'myr').trim().toLowerCase();
+    const amount = parsePositiveAmount(body.amount_myr ?? body.amount);
     const customerName = String(body.customer_name || '').trim();
     const companyName = String(body.company_name || '').trim();
     const customerEmail = String(body.customer_email || '').trim();
@@ -78,8 +86,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'amount_mode must be total or per_head' }, { status: 400 });
     }
 
+    if (!isCurrency(currencyRaw)) {
+      return NextResponse.json({ error: 'currency must be myr or usd' }, { status: 400 });
+    }
+
     if (!amount) {
-      return NextResponse.json({ error: 'amount_myr must be a positive number' }, { status: 400 });
+      return NextResponse.json({ error: 'amount must be a positive number' }, { status: 400 });
     }
 
     if (!customerName && !companyName) {
@@ -90,12 +102,20 @@ export async function POST(request: NextRequest) {
     }
 
     const trainingLookup = await getCatalogRecordById(trainingTable, trainingId);
-    const training = trainingLookup.data as { title?: string } | null;
+    const training = trainingLookup.data as {
+      title?: string;
+      duration_days?: number | null;
+    } | null;
     if (!training?.title) {
       return NextResponse.json({ error: 'Training not found' }, { status: 404 });
     }
 
-    const amountInSen = Math.round(amount * 100);
+    const durationDays =
+      body.duration_days === null || body.duration_days === undefined || body.duration_days === ''
+        ? training.duration_days ?? null
+        : Number.parseInt(String(body.duration_days), 10);
+
+    const amountInMinor = Math.round(amount * 100);
     const linkLabelPrefix = amountMode === 'per_head' ? 'Per Head' : 'Total';
     const payerLabel = companyName || customerName || 'Customer';
     const trainingTitle = String(training.title);
@@ -108,19 +128,21 @@ export async function POST(request: NextRequest) {
         training_table: trainingTable,
         training_id: trainingId,
         amount_mode: amountMode,
+        currency: currencyRaw,
         customer_name: customerName,
         company_name: companyName,
       },
     });
 
     const price = await stripe.prices.create({
-      currency: 'myr',
-      unit_amount: amountInSen,
+      currency: currencyRaw,
+      unit_amount: amountInMinor,
       product: product.id,
       metadata: {
         training_table: trainingTable,
         training_id: trainingId,
         amount_mode: amountMode,
+        currency: currencyRaw,
       },
     });
 
@@ -141,6 +163,7 @@ export async function POST(request: NextRequest) {
         training_table: trainingTable,
         training_id: trainingId,
         amount_mode: amountMode,
+        currency: currencyRaw,
         customer_name: customerName,
         company_name: companyName,
         customer_email: customerEmail,
@@ -159,6 +182,8 @@ export async function POST(request: NextRequest) {
       training_title: trainingTitle,
       amount_mode: amountMode,
       amount_myr: amount,
+      currency: currencyRaw,
+      duration_days: Number.isFinite(durationDays as number) ? (durationDays as number) : null,
       stripe_product_id: product.id,
       stripe_price_id: price.id,
       stripe_payment_link_id: paymentLink.id,
