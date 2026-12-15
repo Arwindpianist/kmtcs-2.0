@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import { getCatalogRecordById } from '@/app/lib/db/catalogRepository';
 import { notFound } from 'next/navigation';
 import NonTechnicalTrainingClient from './NonTechnicalTrainingClient';
+
+const SITE_URL = 'https://www.kmtcs.com.my';
 
 interface TrainingCourse {
   id: string;
@@ -28,10 +31,37 @@ async function getCourse(id: string): Promise<TrainingCourse | null> {
   return {
     ...(row as unknown as TrainingCourse),
     price: row.price == null || row.price === '' ? null : Number(row.price),
+    objectives: Array.isArray(row.objectives) ? row.objectives : [],
   };
 }
 
-export default async function NonTechnicalTrainingPage({ params }: { params: Promise<{ id: string }> }) {
+type PageProps = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const course = await getCourse(id);
+  if (!course) {
+    return { title: 'Non-Technical Training' };
+  }
+
+  const canonical = `${SITE_URL}/services/non-technical-trainings/${id}`;
+
+  return {
+    title: course.title,
+    description: course.description,
+    alternates: { canonical },
+    openGraph: {
+      title: course.title,
+      description: course.description,
+      url: canonical,
+      siteName: 'KMTCS',
+      locale: 'en_MY',
+      type: 'website',
+    },
+  };
+}
+
+export default async function NonTechnicalTrainingPage({ params }: PageProps) {
   const { id } = await params;
   const course = await getCourse(id);
 
@@ -39,5 +69,28 @@ export default async function NonTechnicalTrainingPage({ params }: { params: Pro
     notFound();
   }
 
-  return <NonTechnicalTrainingClient course={course} />;
-} 
+  const canonical = `${SITE_URL}/services/non-technical-trainings/${id}`;
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Course',
+    name: course.title,
+    description: course.description,
+    url: canonical,
+    provider: { '@id': `${SITE_URL}/#organization` },
+  };
+
+  if (course.price != null && Number.isFinite(course.price)) {
+    jsonLd.offers = {
+      '@type': 'Offer',
+      price: course.price,
+      priceCurrency: 'MYR',
+    };
+  }
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <NonTechnicalTrainingClient course={course} />
+    </>
+  );
+}

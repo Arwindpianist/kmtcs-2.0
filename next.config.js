@@ -22,6 +22,15 @@ const nextConfig = {
       }
     ],
   },
+  async headers() {
+    return [
+      {
+        // Ensure CDN/browser caches key HTML vs Markdown by Accept.
+        source: '/:path*',
+        headers: [{ key: 'Vary', value: 'Accept' }],
+      },
+    ];
+  },
 }
 
 module.exports = nextConfig

@@ -55,9 +55,9 @@ const Hero = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...spring, delay: 0.28 }}
         >
-          <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-gray-500">
+          <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-gray-500">
             Our Certifications
-          </h3>
+          </h2>
           <div className="flex flex-wrap items-center justify-center gap-6 md:gap-8">
             {certifications.map((cert) => (
               <div

@@ -202,6 +202,7 @@ export default function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Organization",
+              "@id": "https://www.kmtcs.com.my/#organization",
               "name": "KMTCS - KM Training & Consulting Services",
               "url": "https://www.kmtcs.com.my",
               "logo": "https://www.kmtcs.com.my/KMTCS-NEW-LOGO.svg",
@@ -232,7 +233,27 @@ export default function RootLayout({
                 "name": "Malaysia"
               },
               "taxID": "SA0571127-K",
-              "leiCode": "202103259999"
+              "leiCode": "202103259999",
+              "legalName": "KM Training & Consulting Services",
+              "identifier": {
+                "@type": "PropertyValue",
+                "name": "SSM Business Registration",
+                "value": "SA0571127-K"
+              },
+              "award": [
+                "HRDCorp Registered Training Provider",
+                "HRDCorp Claimable Training",
+                "SMECorp Registered",
+                "Ministry of Finance (MoF) Accredited"
+              ],
+              "knowsAbout": [
+                "Technical training",
+                "Management training",
+                "IT training",
+                "ISO consulting",
+                "Quality management consulting",
+                "HRDCorp claimable training Malaysia"
+              ]
             })
           }}
         />
