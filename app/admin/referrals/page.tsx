@@ -38,6 +38,18 @@ const statusStyles: Record<PartnerStatus, string> = {
   inactive: 'bg-gray-100 text-gray-700',
 };
 
+const initialCreateForm = {
+  company_name: '',
+  contact_name: '',
+  email: '',
+  phone: '',
+  website: '',
+  slug: '',
+  referral_code: '',
+  notes: '',
+  status: 'approved' as PartnerStatus,
+};
+
 export default function AdminReferralsPage() {
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<ReferralPartner[]>([]);
@@ -52,6 +64,8 @@ export default function AdminReferralsPage() {
   const [editSlug, setEditSlug] = useState('');
   const [editCode, setEditCode] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createForm, setCreateForm] = useState(initialCreateForm);
 
   const loadData = useCallback(async () => {
     try {
@@ -79,6 +93,49 @@ export default function AdminReferralsPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const createPartner = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      if (!createForm.company_name.trim() || !createForm.contact_name.trim() || !createForm.email.trim()) {
+        toast.error('Company name, contact name, and email are required.');
+        return;
+      }
+
+      const response = await fetch('/api/admin/referral-partners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company_name: createForm.company_name.trim(),
+          contact_name: createForm.contact_name.trim(),
+          email: createForm.email.trim(),
+          phone: createForm.phone.trim() || null,
+          website: createForm.website.trim() || null,
+          slug: createForm.slug.trim() || undefined,
+          referral_code: createForm.referral_code.trim() || undefined,
+          notes: createForm.notes.trim() || null,
+          status: createForm.status,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Failed to create partner');
+
+      toast.success(
+        createForm.status === 'approved'
+          ? 'Referral tenant created and approved.'
+          : 'Referral tenant created.'
+      );
+      setCreateForm(initialCreateForm);
+      setShowCreateForm(false);
+      await loadData();
+    } catch (error) {
+      logger.error('Create referral partner error:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to create partner.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const updatePartner = async (
     id: string,
@@ -125,11 +182,23 @@ export default function AdminReferralsPage() {
   return (
     <div className="mx-auto max-w-7xl p-4 lg:p-8">
       <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="mb-6">
-          <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Referral Partners</h1>
-          <p className="mt-1 text-gray-600">
-            Approve partners and share their tracked training link pages for commission attribution.
-          </p>
+        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Referral Partners</h1>
+            <p className="mt-1 text-gray-600">
+              Manually add referral tenants, approve applications, and share tracked training link pages.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreateForm((prev) => !prev);
+              setEditing(null);
+            }}
+            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            {showCreateForm ? 'Close Form' : 'Add Referral Tenant'}
+          </button>
         </div>
       </motion.div>
 
@@ -146,6 +215,126 @@ export default function AdminReferralsPage() {
           </div>
         ))}
       </div>
+
+      {showCreateForm ? (
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:p-6">
+          <h2 className="text-lg font-semibold text-gray-900">Add referral tenant</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Creates a partner page at /referral/[slug]. Leave slug/code blank to auto-generate.
+          </p>
+          <form onSubmit={createPartner} className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Company name *</label>
+              <input
+                required
+                value={createForm.company_name}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, company_name: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Contact name *</label>
+              <input
+                required
+                value={createForm.contact_name}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, contact_name: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Email *</label>
+              <input
+                required
+                type="email"
+                value={createForm.email}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Phone</label>
+              <input
+                value={createForm.phone}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, phone: e.target.value }))}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Website</label>
+              <input
+                value={createForm.website}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, website: e.target.value }))}
+                placeholder="https://"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
+              <select
+                value={createForm.status}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, status: e.target.value as PartnerStatus }))
+                }
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              >
+                <option value="approved">Approved (page live)</option>
+                <option value="pending">Pending</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">Slug (optional)</label>
+              <input
+                value={createForm.slug}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, slug: e.target.value }))}
+                placeholder="acme-training"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Referral code (optional)
+              </label>
+              <input
+                value={createForm.referral_code}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, referral_code: e.target.value.toUpperCase() }))
+                }
+                placeholder="ACME12AB"
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-sm font-medium text-gray-700">Notes</label>
+              <textarea
+                value={createForm.notes}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, notes: e.target.value }))}
+                rows={3}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </div>
+            <div className="md:col-span-2 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreateForm(false);
+                  setCreateForm(initialCreateForm);
+                }}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {saving ? 'Creating...' : 'Create Tenant'}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
 
       {editing ? (
         <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
