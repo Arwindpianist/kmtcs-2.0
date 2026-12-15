@@ -3,10 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  ArrowPathIcon,
+  ArrowTopRightOnSquareIcon,
   CheckCircleIcon,
+  CheckIcon,
   ClipboardDocumentIcon,
   ClockIcon,
-  LinkIcon,
+  EyeIcon,
+  NoSymbolIcon,
   PlusIcon,
   UserGroupIcon,
   UsersIcon,
@@ -14,11 +18,14 @@ import {
 } from '@heroicons/react/24/outline';
 import DataTable from '@/app/components/admin/DataTable';
 import {
-  AdminActionButton,
   AdminBadge,
+  AdminEditButton,
   AdminCallout,
   AdminEyebrow,
+  AdminFab,
+  AdminIconButton,
   AdminMetricCard,
+  AdminMobileSheet,
   AdminPageHeader,
   AdminPageShell,
   AdminPanel,
@@ -29,6 +36,13 @@ import {
 } from '@/app/components/admin/AdminUI';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
 
 type PartnerStatus = 'pending' | 'approved' | 'rejected' | 'inactive';
 type ReferralsTab = 'partners' | 'leads';
@@ -273,8 +287,53 @@ export default function AdminReferralsPage() {
 
   if (loading) return <AdminTablePageSkeleton />;
 
+  const leadDetailBody = selectedLead ? (
+    <div className="space-y-4 text-sm">
+      <div>
+        <p className="text-xs font-medium text-slate-500">Contact</p>
+        <p className="mt-1 text-slate-900">{selectedLead.email}</p>
+        {selectedLead.phone ? <p className="text-slate-700">{selectedLead.phone}</p> : null}
+        {selectedLead.company ? <p className="text-slate-700">{selectedLead.company}</p> : null}
+      </div>
+      <div>
+        <p className="text-xs font-medium text-slate-500">Partner attribution</p>
+        <p className="mt-1 font-medium text-slate-900">
+          {selectedLead.partner_company_name || 'Unknown partner'}
+        </p>
+        <p className="font-mono text-xs text-indigo-700">{selectedLead.referral_code}</p>
+      </div>
+      <div>
+        <p className="text-xs font-medium text-slate-500">Training</p>
+        <p className="mt-1 text-slate-900">{selectedLead.training_title || 'General enquiry'}</p>
+      </div>
+      <div>
+        <p className="text-xs font-medium text-slate-500">Status</p>
+        <AdminBadge tone={leadStatusBadgeTone[selectedLead.status] || 'slate'}>
+          {leadStatusLabels[selectedLead.status] || selectedLead.status}
+        </AdminBadge>
+      </div>
+      <div>
+        <p className="text-xs font-medium text-slate-500">Message</p>
+        <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700">
+          {selectedLead.message}
+        </p>
+      </div>
+      <div>
+        <p className="text-xs font-medium text-slate-500">Received</p>
+        <p className="mt-1 text-slate-700">
+          {new Date(selectedLead.created_at).toLocaleString('en-GB')}
+        </p>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <AdminPageShell>
+      <div
+        className={
+          activeTab === 'partners' && !showCreateForm && !editing ? 'max-lg:pb-20' : undefined
+        }
+      >
       <AdminPageHeader
         eyebrow={
           <AdminEyebrow>
@@ -287,6 +346,7 @@ export default function AdminReferralsPage() {
         actions={
           activeTab === 'partners' ? (
             <AdminPrimaryButton
+              className="max-lg:!hidden"
               onClick={() => {
                 setShowCreateForm((prev) => !prev);
                 setEditing(null);
@@ -305,15 +365,37 @@ export default function AdminReferralsPage() {
               )}
             </AdminPrimaryButton>
           ) : (
-            <AdminSecondaryButton href="/admin/contacts">Open contacts inbox</AdminSecondaryButton>
+            <AdminSecondaryButton href="/admin/contacts" className="max-lg:!hidden">
+              Open contacts inbox
+            </AdminSecondaryButton>
           )
         }
+      />
+
+      {activeTab === 'leads' ? (
+        <div className="mb-4 lg:hidden">
+          <AdminSecondaryButton href="/admin/contacts" className="w-full">
+            Open contacts inbox
+          </AdminSecondaryButton>
+        </div>
+      ) : null}
+
+      <AdminFab
+        label="Add tenant"
+        hidden={activeTab !== 'partners' || showCreateForm || Boolean(editing)}
+        onClick={() => {
+          setEditing(null);
+          setShowCreateForm(true);
+        }}
       />
 
       <div className="mb-5 inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
         <button
           type="button"
-          onClick={() => setActiveTab('partners')}
+          onClick={() => {
+            setActiveTab('partners');
+            setSelectedLead(null);
+          }}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
             activeTab === 'partners'
               ? 'bg-white text-slate-900 shadow-sm'
@@ -336,6 +418,7 @@ export default function AdminReferralsPage() {
             setActiveTab('leads');
             setShowCreateForm(false);
             setEditing(null);
+            setSelectedLead(null);
           }}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
             activeTab === 'leads'
@@ -422,17 +505,21 @@ export default function AdminReferralsPage() {
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-slate-700">Status</label>
-                  <select
+                  <Select
                     value={createForm.status}
-                    onChange={(e) =>
-                      setCreateForm((prev) => ({ ...prev, status: e.target.value as PartnerStatus }))
+                    onValueChange={(value) =>
+                      setCreateForm((prev) => ({ ...prev, status: value as PartnerStatus }))
                     }
-                    className={adminFieldClass}
                   >
-                    <option value="approved">Approved (page live)</option>
-                    <option value="pending">Pending</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
+                    <SelectTrigger className={adminFieldClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="approved">Approved (page live)</SelectItem>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -655,66 +742,66 @@ export default function AdminReferralsPage() {
                 <>
                   {item.status === 'pending' ? (
                     <>
-                      <AdminActionButton
+                      <AdminIconButton
+                        title="Approve"
                         tone="success"
                         onClick={() => updatePartner(item.id, { status: 'approved' })}
                       >
-                        Approve
-                      </AdminActionButton>
-                      <AdminActionButton
+                        <CheckIcon className="h-4 w-4" />
+                      </AdminIconButton>
+                      <AdminIconButton
+                        title="Reject"
                         tone="danger"
                         onClick={() => updatePartner(item.id, { status: 'rejected' })}
                       >
-                        Reject
-                      </AdminActionButton>
+                        <XMarkIcon className="h-4 w-4" />
+                      </AdminIconButton>
                     </>
                   ) : null}
                   {item.status === 'approved' ? (
                     <>
-                      <AdminActionButton
+                      <AdminIconButton
+                        title="Copy page link"
                         tone="primary"
                         onClick={() => copyText(partnerPageUrl(item.slug), 'Partner page URL')}
                       >
-                        Copy page
-                      </AdminActionButton>
-                      <AdminActionButton
+                        <ClipboardDocumentIcon className="h-4 w-4" />
+                      </AdminIconButton>
+                      <AdminIconButton
+                        title="Open partner page"
                         tone="neutral"
                         onClick={() =>
                           window.open(partnerPageUrl(item.slug), '_blank', 'noopener,noreferrer')
                         }
                       >
-                        <span className="inline-flex items-center gap-1">
-                          <LinkIcon className="h-3.5 w-3.5" />
-                          Open
-                        </span>
-                      </AdminActionButton>
-                      <AdminActionButton
+                        <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+                      </AdminIconButton>
+                      <AdminIconButton
+                        title="Deactivate"
                         tone="neutral"
                         onClick={() => updatePartner(item.id, { status: 'inactive' })}
                       >
-                        Deactivate
-                      </AdminActionButton>
+                        <NoSymbolIcon className="h-4 w-4" />
+                      </AdminIconButton>
                     </>
                   ) : null}
                   {item.status === 'inactive' ? (
-                    <AdminActionButton
+                    <AdminIconButton
+                      title="Reactivate"
                       tone="success"
                       onClick={() => updatePartner(item.id, { status: 'approved' })}
                     >
-                      Reactivate
-                    </AdminActionButton>
+                      <ArrowPathIcon className="h-4 w-4" />
+                    </AdminIconButton>
                   ) : null}
-                  <AdminActionButton
-                    tone="neutral"
+                  <AdminEditButton
                     onClick={() => {
                       setShowCreateForm(false);
                       setEditing(item);
                       setEditSlug(item.slug);
                       setEditCode(item.referral_code);
                     }}
-                  >
-                    Edit
-                  </AdminActionButton>
+                  />
                 </>
               )}
               emptyMessage="No referral partners yet. Add a tenant or wait for /referral applications."
@@ -838,9 +925,13 @@ export default function AdminReferralsPage() {
                 },
               ]}
               actions={(item) => (
-                <AdminActionButton tone="primary" onClick={() => setSelectedLead(item)}>
-                  Details
-                </AdminActionButton>
+                <AdminIconButton
+                  title="View details"
+                  tone="primary"
+                  onClick={() => setSelectedLead(item)}
+                >
+                  <EyeIcon className="h-4 w-4" />
+                </AdminIconButton>
               )}
               emptyMessage="No successful referrals yet. Leads appear when visitors submit enquiries via a partner ?ref= link."
             />
@@ -848,10 +939,12 @@ export default function AdminReferralsPage() {
         </div>
 
         {activeTab === 'leads' && selectedLead ? (
-          <aside className="w-full self-start rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:w-1/3">
+          <aside className="hidden w-full self-start rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:block lg:w-1/3">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Lead detail</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Lead detail
+                </p>
                 <h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedLead.name}</h2>
               </div>
               <button
@@ -863,53 +956,29 @@ export default function AdminReferralsPage() {
               </button>
             </div>
 
-            <div className="space-y-4 text-sm">
-              <div>
-                <p className="text-xs font-medium text-slate-500">Contact</p>
-                <p className="mt-1 text-slate-900">{selectedLead.email}</p>
-                {selectedLead.phone ? <p className="text-slate-700">{selectedLead.phone}</p> : null}
-                {selectedLead.company ? (
-                  <p className="text-slate-700">{selectedLead.company}</p>
-                ) : null}
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-500">Partner attribution</p>
-                <p className="mt-1 font-medium text-slate-900">
-                  {selectedLead.partner_company_name || 'Unknown partner'}
-                </p>
-                <p className="font-mono text-xs text-indigo-700">{selectedLead.referral_code}</p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-500">Training</p>
-                <p className="mt-1 text-slate-900">
-                  {selectedLead.training_title || 'General enquiry'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-500">Status</p>
-                <AdminBadge tone={leadStatusBadgeTone[selectedLead.status] || 'slate'}>
-                  {leadStatusLabels[selectedLead.status] || selectedLead.status}
-                </AdminBadge>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-500">Message</p>
-                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700">
-                  {selectedLead.message}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-500">Received</p>
-                <p className="mt-1 text-slate-700">
-                  {new Date(selectedLead.created_at).toLocaleString('en-GB')}
-                </p>
-              </div>
-            </div>
+            {leadDetailBody}
 
             <AdminPrimaryButton href="/admin/contacts" className="mt-5 w-full">
               Manage in contacts
             </AdminPrimaryButton>
           </aside>
         ) : null}
+      </div>
+
+      <AdminMobileSheet
+        open={activeTab === 'leads' && Boolean(selectedLead)}
+        onClose={() => setSelectedLead(null)}
+        title={selectedLead?.name || 'Lead detail'}
+      >
+        {selectedLead ? (
+          <div>
+            {leadDetailBody}
+            <AdminPrimaryButton href="/admin/contacts" className="mt-5 w-full">
+              Manage in contacts
+            </AdminPrimaryButton>
+          </div>
+        ) : null}
+      </AdminMobileSheet>
       </div>
     </AdminPageShell>
   );

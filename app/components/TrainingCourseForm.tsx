@@ -1,6 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
+import { FileUpload } from '@/app/components/ui/file-upload';
+import { Checkbox } from '@/app/components/ui/checkbox';
+import { Switch } from '@/app/components/ui/switch';
+import { Label } from '@/app/components/ui/label';
 
 interface TrainingCourse {
   id?: string;
@@ -206,14 +217,18 @@ export default function TrainingCourseForm({
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Service Type *
               </label>
-              <select
-                value={formData.service_type}
-                onChange={(e) => handleInputChange('service_type', e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              <Select
+                value={formData.service_type || 'technical_training'}
+                onValueChange={(value) => handleInputChange('service_type', value)}
               >
-                <option value="technical_training">Technical Training</option>
-                <option value="non_technical_training">Non-Technical Training</option>
-              </select>
+                <SelectTrigger className="w-full rounded-xl border-gray-300">
+                  <SelectValue placeholder="Select service type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="technical_training">Technical Training</SelectItem>
+                  <SelectItem value="non_technical_training">Non-Technical Training</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           )}
 
@@ -380,27 +395,19 @@ export default function TrainingCourseForm({
         />
       </div>
 
-      {/* Status */}
-      <div className="bg-white p-6 rounded-lg shadow space-y-4">
+      <div className="space-y-4 rounded-lg bg-white p-6 shadow">
         <h3 className="text-lg font-semibold">Brochure PDF</h3>
-        <div className="flex flex-col gap-3">
-          <input
-            type="file"
-            accept="application/pdf"
-            onChange={(e) => handleBrochureUpload(e.target.files?.[0] || null)}
-            className="text-sm"
-          />
-          {uploadingBrochure ? <p className="text-sm text-blue-600">Uploading brochure...</p> : null}
-          {formData.brochure_url ? (
-            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700">
-              <div className="font-medium">{formData.brochure_file_name || 'Uploaded brochure'}</div>
-              <a href={formData.brochure_url} target="_blank" rel="noopener noreferrer" className="underline">
-                Preview brochure
-              </a>
-              <button
-                type="button"
-                className="ml-4 text-red-600 underline"
-                onClick={() =>
+        <FileUpload
+          accept="application/pdf"
+          loading={uploadingBrochure}
+          label="Upload brochure PDF"
+          description="PDF up to typical brochure size"
+          buttonLabel="Choose PDF"
+          valueLabel={formData.brochure_file_name || (formData.brochure_url ? 'Uploaded brochure' : null)}
+          onFiles={(files) => handleBrochureUpload(files[0] || null)}
+          onClear={
+            formData.brochure_url
+              ? () =>
                   setFormData((prev) => ({
                     ...prev,
                     brochure_url: '',
@@ -410,15 +417,19 @@ export default function TrainingCourseForm({
                     brochure_mime_type: '',
                     brochure_updated_at: new Date().toISOString(),
                   }))
-                }
-              >
-                Remove
-              </button>
-            </div>
-          ) : (
-            <p className="text-sm text-gray-500">No brochure uploaded yet.</p>
-          )}
-        </div>
+              : undefined
+          }
+        />
+        {formData.brochure_url ? (
+          <a
+            href={formData.brochure_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-blue-700 underline"
+          >
+            Preview brochure
+          </a>
+        ) : null}
       </div>
 
       <div className="bg-white p-6 rounded-lg shadow space-y-4">
@@ -428,13 +439,15 @@ export default function TrainingCourseForm({
         ) : availableEvents.length === 0 ? (
           <p className="text-sm text-gray-500">No active calendar events available yet.</p>
         ) : (
-          <div className="max-h-64 overflow-y-auto space-y-2 border border-gray-200 rounded-lg p-3">
+          <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-gray-200 p-3">
             {availableEvents.map((event) => (
-              <label key={event.id} className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
+              <label
+                key={event.id}
+                className="flex cursor-pointer items-start gap-3 rounded-lg p-2 text-sm transition-colors hover:bg-slate-50"
+              >
+                <Checkbox
                   checked={(formData.linked_event_ids || []).includes(event.id)}
-                  onChange={() => toggleLinkedEvent(event.id)}
+                  onCheckedChange={() => toggleLinkedEvent(event.id)}
                   className="mt-1"
                 />
                 <span>
@@ -452,18 +465,19 @@ export default function TrainingCourseForm({
         </p>
       </div>
 
-      <div className="bg-white p-6 rounded-lg shadow">
-        <div className="flex items-center">
-          <input
-            type="checkbox"
+      <div className="rounded-lg bg-white p-6 shadow">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <Label htmlFor="status" className="text-sm font-medium text-gray-900">
+              Active
+            </Label>
+            <p className="text-xs text-gray-500">Visible to users on the website</p>
+          </div>
+          <Switch
             id="status"
             checked={formData.status}
-            onChange={(e) => handleInputChange('status', e.target.checked)}
-            className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+            onCheckedChange={(checked) => handleInputChange('status', checked)}
           />
-          <label htmlFor="status" className="ml-2 block text-sm text-gray-900">
-            Active (visible to users)
-          </label>
         </div>
       </div>
 

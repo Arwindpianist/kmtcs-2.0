@@ -101,28 +101,57 @@ export function AdminDashboardSkeleton() {
 
 export function AdminAuthSkeleton() {
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="border-b bg-white px-4 py-6">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Skeleton className="h-9 w-9 rounded-md" />
-            <Skeleton className="h-8 w-48" />
-          </div>
-          <Skeleton className="h-10 w-32 rounded-lg" />
+    <div className="min-h-screen bg-[#F2F2F7] lg:bg-gray-50">
+      {/* Desktop sidebar skeleton */}
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-56 flex-col border-r border-gray-200 bg-white lg:flex">
+        <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-3">
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-4 w-12" />
         </div>
-      </div>
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-6 lg:grid-cols-[280px_1fr]">
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
-          <div className="space-y-3">
-            {Array.from({ length: 7 }).map((_, index) => (
-              <Skeleton key={index} className="h-9 w-full rounded-lg" />
-            ))}
-          </div>
+        <div className="space-y-2 p-3">
+          {Array.from({ length: 8 }).map((_, index) => (
+            <Skeleton key={index} className="h-9 w-full rounded-lg" />
+          ))}
         </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-6">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="mt-4 h-5 w-3/4" />
-          <Skeleton className="mt-8 h-64 w-full rounded-xl" />
+      </aside>
+
+      <div className="flex min-h-screen min-w-0 flex-col lg:pl-56">
+        {/* Mobile sticky header skeleton */}
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-black/[0.06] bg-white/80 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+          <Skeleton className="h-5 w-28 flex-1" />
+          <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+        </header>
+
+        <div className="px-3 py-3 lg:p-5">
+          <Skeleton className="mb-3 h-8 w-48 max-lg:h-9" />
+          <Skeleton className="mb-6 h-4 w-3/4 max-w-md" />
+          <div className="overflow-hidden rounded-2xl border border-black/[0.04] bg-white max-lg:shadow-none lg:rounded-xl lg:border-gray-200 lg:shadow-sm">
+            <div className="border-b border-black/[0.06] p-4">
+              <Skeleton className="h-10 w-full rounded-xl" />
+            </div>
+            <div className="space-y-0 divide-y divide-black/[0.06] p-0 max-lg:block lg:hidden">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-3 px-4 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
+                  <Skeleton className="h-8 w-16 rounded-lg" />
+                </div>
+              ))}
+            </div>
+            <div className="hidden space-y-4 p-4 lg:block">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="grid grid-cols-12 items-center gap-4">
+                  <Skeleton className="col-span-4 h-5" />
+                  <Skeleton className="col-span-3 h-5" />
+                  <Skeleton className="col-span-2 h-5" />
+                  <Skeleton className="col-span-1 h-6 rounded-full" />
+                  <Skeleton className="col-span-2 h-8 rounded-lg" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

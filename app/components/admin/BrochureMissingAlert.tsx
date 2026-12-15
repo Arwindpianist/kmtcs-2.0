@@ -57,16 +57,25 @@ export default function BrochureMissingAlert({
     ? `${totalCount} ${trainingTable === 'technical_trainings' ? 'technical' : 'non-technical'} training${totalCount === 1 ? '' : 's'} missing brochures`
     : `${totalCount} training${totalCount === 1 ? '' : 's'} missing brochures`;
 
+  const shortLabel = `${totalCount} missing brochure${totalCount === 1 ? '' : 's'}`;
+
   return (
     <div className={className}>
       <AdminCallout
         tone="amber"
         icon={<ExclamationTriangleIcon className="h-5 w-5 text-amber-600" />}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 font-medium">{label}</p>
-          <AdminPrimaryButton href="/admin/brochure-reconciliation?tab=alerts">
-            Brochure page
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-sm font-medium leading-snug">
+            <span className="lg:hidden">{shortLabel}</span>
+            <span className="hidden lg:inline">{label}</span>
+          </p>
+          <AdminPrimaryButton
+            href="/admin/brochure-reconciliation?tab=alerts"
+            className="!shrink-0 !px-3 !py-2 text-xs lg:!px-4 lg:!py-2.5 lg:text-sm"
+          >
+            <span className="lg:hidden">Fix</span>
+            <span className="hidden lg:inline">Brochure page</span>
           </AdminPrimaryButton>
         </div>
       </AdminCallout>

@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { DateRange } from 'react-day-picker';
-import { CalendarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import DataTable from '@/app/components/admin/DataTable';
 import {
-  AdminActionButton,
   AdminBadge,
+  AdminDeleteButton,
+  AdminEditButton,
+  AdminFab,
   AdminPageHeader,
   AdminPageShell,
   AdminPrimaryButton,
@@ -17,9 +18,17 @@ import {
 } from '@/app/components/admin/AdminUI';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
-import { Button } from '@/app/components/ui/button';
-import { Calendar } from '@/app/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+import { DateRangePicker } from '@/app/components/ui/date-picker';
+import { FileUpload } from '@/app/components/ui/file-upload';
+import { Label } from '@/app/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
+import { Switch } from '@/app/components/ui/switch';
 import { cn } from '@/app/lib/utils';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
@@ -103,17 +112,6 @@ interface BatchSession {
 const HOURS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
 const MINUTES = ['00', '15', '30', '45'];
 const PERIODS = ['AM', 'PM'] as const;
-
-function formatDateLabel(date?: Date) {
-  if (!date) return '';
-  return date.toLocaleDateString('en-GB');
-}
-
-function formatRangeLabel(range?: DateRange) {
-  if (!range?.from) return 'Pick date range';
-  if (!range.to) return `${formatDateLabel(range.from)} - ...`;
-  return `${formatDateLabel(range.from)} - ${formatDateLabel(range.to)}`;
-}
 
 function parseIsoToTimeParts(value?: string): { hour: string; minute: string; period: 'AM' | 'PM' } {
   if (!value) return { hour: '09', minute: '00', period: 'AM' as 'AM' | 'PM' };
@@ -210,21 +208,23 @@ function TimePickerSelect({
   return (
     <div className="space-y-2">
       <label className="block text-xs font-medium text-gray-600">{label}</label>
-      <select
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(
-          'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900',
-          disabled && 'cursor-not-allowed opacity-60'
-        )}
-      >
-        {options.map((option) => (
-          <option key={`${label}-${option}`} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger
+          className={cn(
+            'h-10 w-full rounded-xl border-gray-300 bg-white text-sm text-gray-900 shadow-sm',
+            disabled && 'cursor-not-allowed opacity-60'
+          )}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={`${label}-${option}`} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -975,12 +975,14 @@ export default function AdminCalendarPage() {
 
   return (
     <AdminPageShell>
+      <div className={showForm || showBatchScheduler ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Calendar Management"
         description="Search a training to auto-fill and schedule one or multiple sessions with shared brochure details."
         actions={
           <>
             <AdminPrimaryButton
+              className="max-lg:!hidden"
               onClick={() => {
                 setShowBatchScheduler(false);
                 resetForm();
@@ -990,7 +992,7 @@ export default function AdminCalendarPage() {
               Add Calendar Event
             </AdminPrimaryButton>
             <AdminSecondaryButton
-              className="border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+              className="border-indigo-300 text-indigo-700 hover:bg-indigo-50 max-lg:!hidden"
               onClick={() => {
                 setShowForm(false);
                 resetBatchScheduler();
@@ -1001,6 +1003,31 @@ export default function AdminCalendarPage() {
             </AdminSecondaryButton>
           </>
         }
+      />
+
+      {!showForm && !showBatchScheduler ? (
+        <div className="mb-4 flex justify-end lg:hidden">
+          <AdminSecondaryButton
+            className="border-indigo-300 text-indigo-700 hover:bg-indigo-50"
+            onClick={() => {
+              setShowForm(false);
+              resetBatchScheduler();
+              setShowBatchScheduler(true);
+            }}
+          >
+            Batch schedule
+          </AdminSecondaryButton>
+        </div>
+      ) : null}
+
+      <AdminFab
+        label="Add event"
+        hidden={showForm || showBatchScheduler}
+        onClick={() => {
+          setShowBatchScheduler(false);
+          resetForm();
+          setShowForm(true);
+        }}
       />
 
       {showForm ? (
@@ -1074,54 +1101,16 @@ export default function AdminCalendarPage() {
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Date Range *</label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={cn(
-                        'w-full justify-start text-left font-normal',
-                        !dateRange?.from && 'text-gray-500'
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {formatRangeLabel(dateRange)}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="range"
-                      selected={dateRange}
-                      onSelect={setDateRange}
-                      numberOfMonths={2}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => applyRangePreset('today')}
-                    className="px-3 py-1.5 rounded-full border border-gray-300 text-xs hover:bg-gray-50"
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyRangePreset('tomorrow')}
-                    className="px-3 py-1.5 rounded-full border border-gray-300 text-xs hover:bg-gray-50"
-                  >
-                    Tomorrow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyRangePreset('week')}
-                    className="px-3 py-1.5 rounded-full border border-gray-300 text-xs hover:bg-gray-50"
-                  >
-                    Next 7 Days
-                  </button>
-                </div>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Date Range *</label>
+                <DateRangePicker
+                  value={dateRange}
+                  onChange={setDateRange}
+                  presets={[
+                    { label: 'Today', onClick: () => applyRangePreset('today') },
+                    { label: 'Tomorrow', onClick: () => applyRangePreset('tomorrow') },
+                    { label: 'Next 7 Days', onClick: () => applyRangePreset('week') },
+                  ]}
+                />
               </div>
 
               <div className="md:col-span-2">
@@ -1197,23 +1186,31 @@ export default function AdminCalendarPage() {
                 />
               </div>
 
-              <div className="flex items-center gap-4 pt-2 md:col-span-2">
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                  <input
-                    type="checkbox"
+              <div className="flex flex-wrap items-center gap-6 pt-2 md:col-span-2">
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id="all-day"
                     checked={formData.all_day}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, all_day: e.target.checked }))}
+                    onCheckedChange={(checked) =>
+                      setFormData((prev) => ({ ...prev, all_day: checked }))
+                    }
                   />
-                  All day event
-                </label>
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                  <input
-                    type="checkbox"
+                  <Label htmlFor="all-day" className="text-sm text-gray-700">
+                    All day event
+                  </Label>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    id="event-status"
                     checked={formData.status}
-                    onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.checked }))}
+                    onCheckedChange={(checked) =>
+                      setFormData((prev) => ({ ...prev, status: checked }))
+                    }
                   />
-                  Active
-                </label>
+                  <Label htmlFor="event-status" className="text-sm text-gray-700">
+                    Active
+                  </Label>
+                </div>
               </div>
             </div>
 
@@ -1295,27 +1292,28 @@ export default function AdminCalendarPage() {
               </div>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <h3 className="text-lg font-semibold text-slate-900">Brochure PDF Attachments</h3>
-              <input
-                type="file"
+              <FileUpload
                 accept="application/pdf"
-                onChange={(e) => handleBrochureUpload(e.target.files?.[0] || null)}
-                className="text-sm"
+                loading={uploadingBrochure}
+                label="Attach brochure PDF"
+                description="Upload a PDF brochure for this event"
+                buttonLabel="Choose PDF"
+                onFiles={(files) => handleBrochureUpload(files[0] || null)}
               />
-              {uploadingBrochure ? <p className="text-sm text-indigo-600">Uploading brochure...</p> : null}
               {(formData.attachments || []).length > 0 ? (
                 <div className="space-y-2">
                   {(formData.attachments || []).map((attachment, index) => (
                     <div
                       key={`${attachment.url}-${index}`}
-                      className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2"
+                      className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-2.5 shadow-sm"
                     >
                       <a
                         href={attachment.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-blue-600 hover:text-blue-800 underline"
+                        className="text-sm text-blue-600 underline hover:text-blue-800"
                       >
                         {attachment.name}
                       </a>
@@ -1413,15 +1411,17 @@ export default function AdminCalendarPage() {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <p className="text-xs text-amber-700 font-medium">
+                      <p className="text-xs font-medium text-amber-700">
                         This training has no brochure. Upload one before batch scheduling.
                       </p>
-                      <input
-                        type="file"
+                      <FileUpload
                         accept="application/pdf"
-                        onChange={(e) => handleBatchBrochureUpload(e.target.files?.[0] || null)}
-                        className="text-xs"
+                        loading={uploadingBrochure}
                         disabled={uploadingBrochure}
+                        label="Upload brochure for this training"
+                        description="Required before batch scheduling"
+                        buttonLabel="Choose PDF"
+                        onFiles={(files) => handleBatchBrochureUpload(files[0] || null)}
                       />
                     </div>
                   )}
@@ -1449,31 +1449,11 @@ export default function AdminCalendarPage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Date Range</label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={cn(
-                            'w-full justify-start text-left font-normal',
-                            !session.dateRange?.from && 'text-gray-500'
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {formatRangeLabel(session.dateRange)}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="range"
-                          selected={session.dateRange}
-                          onSelect={(value) => updateBatchSession(session.id, { dateRange: value })}
-                          numberOfMonths={2}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <label className="mb-2 block text-sm font-medium text-gray-700">Date Range</label>
+                    <DateRangePicker
+                      value={session.dateRange}
+                      onChange={(value) => updateBatchSession(session.id, { dateRange: value })}
+                    />
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
@@ -1602,12 +1582,8 @@ export default function AdminCalendarPage() {
             ]}
             actions={(event) => (
               <>
-                <AdminActionButton tone="primary" onClick={() => handleEdit(event)}>
-                  Edit
-                </AdminActionButton>
-                <AdminActionButton tone="danger" onClick={() => handleDelete(event.id || '')}>
-                  Delete
-                </AdminActionButton>
+                <AdminEditButton onClick={() => handleEdit(event)} />
+                <AdminDeleteButton onClick={() => handleDelete(event.id || '')} />
               </>
             )}
             onRowClick={handleEdit}
@@ -1615,6 +1591,7 @@ export default function AdminCalendarPage() {
           />
         </motion.div>
       )}
+      </div>
     </AdminPageShell>
   );
 }

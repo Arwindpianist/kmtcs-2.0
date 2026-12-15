@@ -3,6 +3,13 @@
 import { useEffect, useState } from 'react';
 import { createEnquiry, readReferralCodeFromLocation } from '@/app/services/enquiryService';
 import { logger } from '@/app/lib/logger';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
 
 interface TrainingCourse {
   id: string;
@@ -255,14 +262,18 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
                     {payCurrency === 'usd' ? 'USD' : 'RM'} {course.price.toFixed(2)}
                   </h3>
                   <label className="mb-2 block text-sm font-medium text-gray-700">Pay in</label>
-                  <select
+                  <Select
                     value={payCurrency}
-                    onChange={(e) => setPayCurrency(e.target.value as 'myr' | 'usd')}
-                    className="mb-3 w-full rounded-md border border-gray-300 p-2 text-sm"
+                    onValueChange={(value) => setPayCurrency(value as 'myr' | 'usd')}
                   >
-                    <option value="myr">MYR (RM)</option>
-                    <option value="usd">USD ($)</option>
-                  </select>
+                    <SelectTrigger className="mb-3 w-full rounded-xl border-gray-300">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="myr">MYR (RM)</SelectItem>
+                      <SelectItem value="usd">USD ($)</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p className="mb-3 text-xs text-gray-500">
                     Amount is charged in the selected currency with no automatic conversion.
                   </p>

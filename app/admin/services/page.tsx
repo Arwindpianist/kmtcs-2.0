@@ -5,8 +5,10 @@ import { motion } from 'framer-motion';
 import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import {
-  AdminActionButton,
+  AdminDeleteButton,
+  AdminEditButton,
   AdminBadge,
+  AdminFab,
   AdminPageHeader,
   AdminPageShell,
   AdminPanel,
@@ -193,15 +195,20 @@ export default function ConsultingServicesAdmin() {
 
   return (
     <AdminPageShell>
+      <div className={showForm ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Consulting Services"
         description="Manage professional consulting and advisory services"
         actions={
           !showForm ? (
-            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New Service</AdminPrimaryButton>
-          ) : null
+            <AdminPrimaryButton onClick={() => setShowForm(true)} className="max-lg:!hidden">
+              Add New Service
+            </AdminPrimaryButton>
+          ) : undefined
         }
       />
+
+      <AdminFab label="Add service" hidden={showForm} onClick={() => setShowForm(true)} />
 
       {showForm ? (
         <AdminPanel title={editingService ? 'Edit Service' : 'Add New Service'}>
@@ -464,18 +471,15 @@ export default function ConsultingServicesAdmin() {
           emptyMessage="No consulting services found. Click 'Add New Service' to get started."
           actions={(service) => (
             <>
-              <AdminActionButton tone="primary" onClick={() => handleEdit(service)}>
-                Edit
-              </AdminActionButton>
-              <AdminActionButton tone="danger" onClick={() => handleDelete(service.id)}>
-                Delete
-              </AdminActionButton>
+              <AdminEditButton onClick={() => handleEdit(service)} />
+              <AdminDeleteButton onClick={() => handleDelete(service.id)} />
             </>
           )}
           onRowClick={(service) => handleEdit(service)}
         />
         </motion.div>
       )}
+      </div>
     </AdminPageShell>
   );
 } 

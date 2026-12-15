@@ -162,7 +162,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-MY">
+    <html lang="en-MY" className="light" style={{ colorScheme: 'light' }}>
       <head>
         {/* Enhanced GEO targeting meta tags */}
         <meta name="geo.region" content="MY-10" />

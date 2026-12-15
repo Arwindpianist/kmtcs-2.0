@@ -6,7 +6,10 @@ import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons
 import { logger } from '@/app/lib/logger';
 import {
   AdminActionButton,
+  AdminDeleteButton,
+  AdminEditButton,
   AdminBadge,
+  AdminFab,
   AdminPageHeader,
   AdminPageShell,
   AdminPanel,
@@ -14,6 +17,13 @@ import {
   AdminSecondaryButton,
   adminFieldClass,
 } from '@/app/components/admin/AdminUI';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
 
 interface User {
   id: string;
@@ -153,15 +163,20 @@ export default function UsersManagement() {
 
   return (
     <AdminPageShell>
+      <div className={showForm ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Users Management"
         description="Manage admin users and their permissions"
         actions={
           !showForm ? (
-            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New User</AdminPrimaryButton>
-          ) : null
+            <AdminPrimaryButton onClick={() => setShowForm(true)} className="max-lg:!hidden">
+              Add New User
+            </AdminPrimaryButton>
+          ) : undefined
         }
       />
+
+      <AdminFab label="Add user" hidden={showForm} onClick={() => setShowForm(true)} />
 
       {error && (
         <div className="mb-8 p-6 bg-red-100 border border-red-400 text-red-700 rounded-lg">
@@ -215,16 +230,20 @@ export default function UsersManagement() {
             </div>
             <div>
               <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-2">Role</label>
-              <select
-                id="role"
+              <Select
                 value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: e.target.value as User['role'] })}
-                className={adminFieldClass}
-                required
+                onValueChange={(value) =>
+                  setFormData({ ...formData, role: value as User['role'] })
+                }
               >
-                <option value="editor">Editor</option>
-                <option value="admin">Admin</option>
-              </select>
+                <SelectTrigger id="role" className={adminFieldClass}>
+                  <SelectValue placeholder="Select role" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="editor">Editor</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex justify-end gap-2 pt-6">
               <AdminSecondaryButton type="button" onClick={handleCancel}>
@@ -311,12 +330,8 @@ export default function UsersManagement() {
           emptyMessage="No users found. Click 'Add New User' to get started."
           actions={(user) => (
             <>
-              <AdminActionButton tone="primary" onClick={() => handleEdit(user)}>
-                Edit
-              </AdminActionButton>
-              <AdminActionButton tone="danger" onClick={() => handleDeleteUser(user.id)}>
-                Delete
-              </AdminActionButton>
+              <AdminEditButton onClick={() => handleEdit(user)} />
+              <AdminDeleteButton onClick={() => handleDeleteUser(user.id)} />
               <AdminActionButton
                 tone="neutral"
                 disabled={sendingResetForId === user.id}
@@ -330,6 +345,7 @@ export default function UsersManagement() {
         />
         </div>
       )}
+      </div>
     </AdminPageShell>
   );
 } 

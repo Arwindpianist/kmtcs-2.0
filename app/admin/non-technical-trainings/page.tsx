@@ -7,8 +7,10 @@ import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import BrochureMissingAlert from '@/app/components/admin/BrochureMissingAlert';
 import {
-  AdminActionButton,
   AdminBadge,
+  AdminDeleteButton,
+  AdminEditButton,
+  AdminFab,
   AdminPageHeader,
   AdminPageShell,
   AdminPanel,
@@ -152,22 +154,27 @@ export default function NonTechnicalTrainingsAdmin() {
 
   return (
     <AdminPageShell>
+      <div className={showForm ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Non-Technical Trainings"
         description="Manage management and soft skills development programs"
         actions={
           !showForm ? (
-            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New Course</AdminPrimaryButton>
-          ) : null
+            <AdminPrimaryButton onClick={() => setShowForm(true)} className="max-lg:!hidden">
+              Add New Course
+            </AdminPrimaryButton>
+          ) : undefined
         }
       />
 
       {!showForm ? (
         <BrochureMissingAlert
           trainingTable="non_technical_trainings"
-          className="mb-6"
+          className="mb-4 lg:mb-6"
         />
       ) : null}
+
+      <AdminFab label="Add course" hidden={showForm} onClick={() => setShowForm(true)} />
 
       {showForm ? (
         <AdminPanel title={editingCourse ? 'Edit Course' : 'Add New Course'}>
@@ -336,18 +343,15 @@ export default function NonTechnicalTrainingsAdmin() {
           emptyMessage="No non-technical training courses found. Click 'Add New Course' to get started."
           actions={(course) => (
             <>
-              <AdminActionButton tone="primary" onClick={() => handleEdit(course)}>
-                Edit
-              </AdminActionButton>
-              <AdminActionButton tone="danger" onClick={() => handleDelete(course.id || '')}>
-                Delete
-              </AdminActionButton>
+              <AdminEditButton onClick={() => handleEdit(course)} />
+              <AdminDeleteButton onClick={() => handleDelete(course.id || '')} />
             </>
           )}
           onRowClick={(course) => handleEdit(course)}
         />
         </motion.div>
       )}
+      </div>
     </AdminPageShell>
   );
 } 

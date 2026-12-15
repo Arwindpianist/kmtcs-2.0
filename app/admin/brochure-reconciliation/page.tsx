@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { ExclamationTriangleIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
@@ -20,6 +20,14 @@ import {
   AdminWrapText,
   adminFieldClass,
 } from '@/app/components/admin/AdminUI';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
+import { FileUpload } from '@/app/components/ui/file-upload';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
 type BrochureTab = 'alerts' | 'tools';
@@ -89,7 +97,6 @@ function BrochureReconciliationContent() {
   const [unlinkedBlobs, setUnlinkedBlobs] = useState<BlobRow[]>([]);
   const [duplicateGroups, setDuplicateGroups] = useState<DuplicateGroup[]>([]);
   const [selectedBlobByTraining, setSelectedBlobByTraining] = useState<Record<string, string>>({});
-  const batchInputRef = useRef<HTMLInputElement>(null);
 
   const loadState = useCallback(async () => {
     try {
@@ -225,9 +232,8 @@ function BrochureReconciliationContent() {
     }
   };
 
-  const handleBatchUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
+  const handleBatchUpload = async (filesInput: File[]) => {
+    const files = Array.from(filesInput || []);
     if (files.length === 0) return;
 
     const pdfFiles = files.filter((file) => file.type === 'application/pdf');
@@ -475,28 +481,18 @@ function BrochureReconciliationContent() {
           <AdminPanel
             title="Batch PDF Upload"
             description="Upload multiple brochure PDFs at once. They appear under unlinked blobs so you can link each to a training."
-            footer={
-              <>
-                <AdminPrimaryButton
-                  type="button"
-                  disabled={uploadingBatch || busy}
-                  onClick={() => batchInputRef.current?.click()}
-                >
-                  {uploadingBatch ? 'Uploading...' : 'Select PDFs'}
-                </AdminPrimaryButton>
-                <input
-                  ref={batchInputRef}
-                  type="file"
-                  accept="application/pdf"
-                  multiple
-                  disabled={uploadingBatch || busy}
-                  onChange={handleBatchUpload}
-                  className="hidden"
-                />
-              </>
-            }
           >
-            {batchProgress ? <p className="text-sm text-indigo-700">{batchProgress}</p> : null}
+            <FileUpload
+              accept="application/pdf"
+              multiple
+              loading={uploadingBatch}
+              disabled={uploadingBatch || busy}
+              label="Drop brochure PDFs here"
+              description="Select one or many PDF files to upload"
+              buttonLabel={uploadingBatch ? 'Uploading...' : 'Select PDFs'}
+              onFiles={handleBatchUpload}
+            />
+            {batchProgress ? <p className="mt-3 text-sm text-indigo-700">{batchProgress}</p> : null}
           </AdminPanel>
 
           <AdminPanel title={`Trainings Missing Brochure Links (${missingTrainings.length})`}>
@@ -515,23 +511,26 @@ function BrochureReconciliationContent() {
                         : 'Non-Technical Training'}
                     </p>
                     <div className="flex flex-col gap-2 md:flex-row">
-                      <select
-                        value={selectedBlobByTraining[training.id] || ''}
-                        onChange={(event) =>
+                      <Select
+                        value={selectedBlobByTraining[training.id] || undefined}
+                        onValueChange={(value) =>
                           setSelectedBlobByTraining((prev) => ({
                             ...prev,
-                            [training.id]: event.target.value,
+                            [training.id]: value,
                           }))
                         }
-                        className={adminFieldClass}
                       >
-                        <option value="">Select unlinked brochure blob...</option>
-                        {unlinkedBlobs.map((blob) => (
-                          <option key={blob.url} value={blob.url}>
-                            {blob.pathname}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger className={adminFieldClass}>
+                          <SelectValue placeholder="Select unlinked brochure blob..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {unlinkedBlobs.map((blob) => (
+                            <SelectItem key={blob.url} value={blob.url}>
+                              {blob.pathname}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <AdminActionButton
                         tone="primary"
                         onClick={() => linkBrochure(training)}

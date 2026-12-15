@@ -7,8 +7,15 @@ import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
 import {
-  AdminActionButton,
+  ArrowPathIcon,
+  ArrowTopRightOnSquareIcon,
+  ClipboardDocumentIcon,
+  NoSymbolIcon,
+} from '@heroicons/react/24/outline';
+import {
   AdminBadge,
+  AdminFab,
+  AdminIconButton,
   AdminPageHeader,
   AdminPageShell,
   AdminPanel,
@@ -17,6 +24,13 @@ import {
   AdminWrapText,
   adminFieldClass,
 } from '@/app/components/admin/AdminUI';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
 type AmountMode = 'total' | 'per_head';
@@ -266,15 +280,22 @@ export default function AdminPaymentLinksPage() {
 
   return (
     <AdminPageShell>
+      <div className={showForm ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Payment Link Management"
         description="Create Stripe payment links per training with total/per-head pricing and MYR or USD."
         actions={
-          <AdminPrimaryButton type="button" onClick={() => setShowForm((prev) => !prev)}>
+          <AdminPrimaryButton
+            type="button"
+            className="max-lg:!hidden"
+            onClick={() => setShowForm((prev) => !prev)}
+          >
             {showForm ? 'Close Form' : 'Create Payment Link'}
           </AdminPrimaryButton>
         }
       />
+
+      <AdminFab label="Add link" hidden={showForm} onClick={() => setShowForm(true)} />
 
       {showForm ? (
         <AdminPanel title="New Payment Link">
@@ -338,29 +359,37 @@ export default function AdminPaymentLinksPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Amount Mode *</label>
-                <select
+                <Select
                   value={form.amount_mode}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, amount_mode: e.target.value as AmountMode }))
+                  onValueChange={(value) =>
+                    setForm((prev) => ({ ...prev, amount_mode: value as AmountMode }))
                   }
-                  className={adminFieldClass}
                 >
-                  <option value="total">Total Amount</option>
-                  <option value="per_head">Amount Per Head</option>
-                </select>
+                  <SelectTrigger className={adminFieldClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="total">Total Amount</SelectItem>
+                    <SelectItem value="per_head">Amount Per Head</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Currency *</label>
-                <select
+                <Select
                   value={form.currency}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, currency: e.target.value as Currency }))
+                  onValueChange={(value) =>
+                    setForm((prev) => ({ ...prev, currency: value as Currency }))
                   }
-                  className={adminFieldClass}
                 >
-                  <option value="myr">MYR</option>
-                  <option value="usd">USD</option>
-                </select>
+                  <SelectTrigger className={adminFieldClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="myr">MYR</SelectItem>
+                    <SelectItem value="usd">USD</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -483,9 +512,13 @@ export default function AdminPaymentLinksPage() {
               sortable: false,
               width: '16%',
               render: (item) => (
-                <AdminActionButton tone="primary" onClick={() => copyLink(item.payment_link_url)}>
-                  Copy Link
-                </AdminActionButton>
+                <AdminIconButton
+                  title="Copy payment link"
+                  tone="primary"
+                  onClick={() => copyLink(item.payment_link_url)}
+                >
+                  <ClipboardDocumentIcon className="h-4 w-4" />
+                </AdminIconButton>
               ),
             },
             {
@@ -521,20 +554,30 @@ export default function AdminPaymentLinksPage() {
           ]}
           actions={(item) => (
             <>
-              <AdminActionButton
+              <AdminIconButton
+                title="Open payment link"
                 tone="primary"
                 onClick={() => window.open(item.payment_link_url, '_blank', 'noopener,noreferrer')}
               >
-                Open
-              </AdminActionButton>
-              <AdminActionButton tone="neutral" onClick={() => toggleStatus(item)}>
-                {item.status ? 'Deactivate' : 'Activate'}
-              </AdminActionButton>
+                <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+              </AdminIconButton>
+              <AdminIconButton
+                title={item.status ? 'Deactivate' : 'Activate'}
+                tone={item.status ? 'neutral' : 'success'}
+                onClick={() => toggleStatus(item)}
+              >
+                {item.status ? (
+                  <NoSymbolIcon className="h-4 w-4" />
+                ) : (
+                  <ArrowPathIcon className="h-4 w-4" />
+                )}
+              </AdminIconButton>
             </>
           )}
           emptyMessage="No payment links found yet. Create your first Stripe payment link."
         />
       </motion.div>
+      </div>
     </AdminPageShell>
   );
 }

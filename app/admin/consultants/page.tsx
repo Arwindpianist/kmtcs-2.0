@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import DataTable from '@/app/components/admin/DataTable';
 import { logger } from '@/app/lib/logger';
 import {
-  AdminActionButton,
+  AdminDeleteButton,
+  AdminEditButton,
   AdminBadge,
+  AdminFab,
   AdminPageHeader,
   AdminPageShell,
   AdminPanel,
@@ -16,6 +18,9 @@ import {
   AdminWrapText,
   adminFieldClass,
 } from '@/app/components/admin/AdminUI';
+import { FileUpload } from '@/app/components/ui/file-upload';
+import { Label } from '@/app/components/ui/label';
+import { Switch } from '@/app/components/ui/switch';
 
 interface Consultant {
   id: string;
@@ -40,7 +45,6 @@ export default function ConsultantsManagement() {
   const [showForm, setShowForm] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState<Partial<Consultant>>({
     name: '',
     role: 'Associate Consultant',
@@ -178,16 +182,14 @@ export default function ConsultantsManagement() {
     }
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
+  const handleImageChange = (file: File | null) => {
+    if (!file) return;
+    setImageFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleCancel = () => {
@@ -205,9 +207,6 @@ export default function ConsultantsManagement() {
     });
     setImageFile(null);
     setImagePreview(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
     setShowForm(false);
   };
 
@@ -217,15 +216,20 @@ export default function ConsultantsManagement() {
 
   return (
     <AdminPageShell>
+      <div className={showForm ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Manage Consultants"
         description="Manage expert consultants and trainers for your services"
         actions={
           !showForm ? (
-            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New Consultant</AdminPrimaryButton>
-          ) : null
+            <AdminPrimaryButton onClick={() => setShowForm(true)} className="max-lg:!hidden">
+              Add New Consultant
+            </AdminPrimaryButton>
+          ) : undefined
         }
       />
+
+      <AdminFab label="Add consultant" hidden={showForm} onClick={() => setShowForm(true)} />
 
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-6 py-4 rounded-lg relative mb-8" role="alert">
@@ -292,26 +296,32 @@ export default function ConsultantsManagement() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="mb-2 block text-sm font-medium text-gray-700">
                 Profile Image
               </label>
-              <div className="mt-2 flex items-center space-x-4">
-                {imagePreview && (
+              <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-start">
+                {imagePreview ? (
                   <img
                     src={imagePreview}
                     alt="Preview"
-                    className="h-24 w-24 rounded-full object-cover border-2 border-gray-200"
+                    className="h-24 w-24 rounded-full border-2 border-gray-200 object-cover"
                     onError={(e) => {
                       e.currentTarget.src = '/default-avatar.svg';
                     }}
                   />
-                )}
-                <input
-                  type="file"
-                  ref={fileInputRef}
+                ) : null}
+                <FileUpload
+                  className="flex-1"
                   accept="image/*"
-                  onChange={handleImageChange}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100"
+                  label="Upload profile photo"
+                  description="JPG, PNG, or WebP"
+                  buttonLabel="Choose image"
+                  valueLabel={imageFile?.name || null}
+                  onFiles={(files) => handleImageChange(files[0] || null)}
+                  onClear={() => {
+                    setImageFile(null);
+                    setImagePreview(formData.image_url);
+                  }}
                 />
               </div>
             </div>
@@ -381,17 +391,18 @@ export default function ConsultantsManagement() {
               />
             </div>
 
-            <div className="flex items-center">
-              <input
-                type="checkbox"
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div>
+                <Label htmlFor="status" className="text-sm font-medium text-gray-900">
+                  Active
+                </Label>
+                <p className="text-xs text-gray-500">Show this consultant on the public site</p>
+              </div>
+              <Switch
                 id="status"
                 checked={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.checked })}
-                className="h-4 w-4 text-yellow-600 focus:ring-yellow-500 border-gray-300 rounded"
+                onCheckedChange={(checked) => setFormData({ ...formData, status: checked })}
               />
-              <label htmlFor="status" className="ml-3 block text-sm text-gray-700">
-                Active
-              </label>
             </div>
 
             <div className="flex justify-end gap-2 pt-6">
@@ -511,12 +522,8 @@ export default function ConsultantsManagement() {
               emptyMessage="No consultants found. Click 'Add New Consultant' to get started."
               actions={(consultant) => (
                 <>
-                  <AdminActionButton tone="primary" onClick={() => handleEdit(consultant)}>
-                    Edit
-                  </AdminActionButton>
-                  <AdminActionButton tone="danger" onClick={() => handleDelete(consultant.id)}>
-                    Delete
-                  </AdminActionButton>
+                  <AdminEditButton onClick={() => handleEdit(consultant)} />
+                  <AdminDeleteButton onClick={() => handleDelete(consultant.id)} />
                 </>
               )}
               onRowClick={(consultant) => handleEdit(consultant)}
@@ -525,6 +532,7 @@ export default function ConsultantsManagement() {
         </div>
         </motion.div>
       )}
+      </div>
     </AdminPageShell>
   );
 } 

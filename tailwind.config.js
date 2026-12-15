@@ -1,5 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Site is light-only. Use class strategy so OS dark mode does not
+  // activate Aceternity/shadcn `dark:` styles (which caused black-on-black).
+  darkMode: ['class'],
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',

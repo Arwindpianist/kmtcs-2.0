@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -92,6 +92,16 @@ function isNavItemActive(pathname: string | null, item: NavItem) {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
+function getActiveNavLabel(pathname: string | null) {
+  if (!pathname) return 'Admin';
+  for (const group of ADMIN_NAV_GROUPS) {
+    for (const item of group.items) {
+      if (isNavItemActive(pathname, item)) return item.label;
+    }
+  }
+  return 'Admin';
+}
+
 interface AdminLayoutProps {
   children: ReactNode;
 }
@@ -104,6 +114,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState<{ email: string; name: string } | null>(null);
   const brochureToastShownRef = useRef(false);
+  const mobileTitle = useMemo(() => getActiveNavLabel(pathname), [pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -245,6 +256,29 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     };
   }, [isAuthorized, isLoading, router]);
 
+  // Close drawer on route change
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
+
+  // Body scroll lock + Escape while mobile drawer is open
+  useEffect(() => {
+    if (!sidebarOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sidebarOpen]);
+
   const handleSignOut = async () => {
     try {
       await AdminAuthService.signOut();
@@ -270,20 +304,21 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#F2F2F7] lg:bg-gray-50">
       {sidebarOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-gray-600/75 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] transition-opacity lg:hidden"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden
         />
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-56 flex-col border-r border-gray-200 bg-white shadow-sm transition-transform duration-300 ease-in-out ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(18rem,86vw)] flex-col border-l border-black/[0.06] bg-white/95 shadow-xl shadow-slate-900/10 backdrop-blur-xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:left-0 lg:right-auto lg:w-56 lg:border-l-0 lg:border-r lg:bg-white lg:shadow-sm lg:backdrop-blur-none ${
+          sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-200 px-3 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-black/[0.06] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-3 lg:pt-3">
           <Link href="/admin" className="flex min-w-0 items-center" onClick={() => setSidebarOpen(false)}>
             <Image
               src="/KMTCS-NEW-LOGO.svg"
@@ -292,11 +327,13 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               height={40}
               className="h-7 w-auto"
             />
-            <span className="ml-2 truncate text-sm font-semibold text-gray-900">Admin</span>
+            <span className="ml-2 hidden truncate text-sm font-semibold text-gray-900 lg:inline">
+              Admin
+            </span>
           </Link>
           <button
             type="button"
-            className="rounded-md p-1.5 text-gray-600 hover:bg-gray-100 hover:text-gray-900 lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900 lg:hidden"
             onClick={() => setSidebarOpen(false)}
           >
             <span className="sr-only">Close sidebar</span>
@@ -304,11 +341,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </button>
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto p-2.5 lg:p-3">
-          <div className="space-y-4">
+        <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 lg:p-3">
+          <div className="space-y-6 max-lg:space-y-1 lg:space-y-5">
             {ADMIN_NAV_GROUPS.map((group) => (
               <div key={group.label}>
-                <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="mb-1.5 hidden px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 lg:mb-1 lg:block">
                   {group.label}
                 </p>
                 <ul className="space-y-0.5">
@@ -320,15 +357,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                         <Link
                           href={item.href}
                           onClick={() => setSidebarOpen(false)}
-                          className={`flex items-center rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                          className={`flex min-h-[48px] items-center rounded-xl px-3 py-2.5 text-[16px] transition-colors lg:min-h-0 lg:rounded-lg lg:px-2.5 lg:py-2 lg:text-sm ${
                             active
-                              ? 'bg-indigo-50 font-medium text-indigo-700'
-                              : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                              ? 'bg-indigo-50 font-semibold text-indigo-700 lg:bg-indigo-50 lg:font-medium'
+                              : 'text-gray-800 hover:bg-black/[0.04] lg:text-gray-700 lg:hover:bg-gray-100 lg:hover:text-gray-900'
                           }`}
                         >
                           <Icon
-                            className={`mr-2.5 h-4 w-4 shrink-0 ${
-                              active ? 'text-indigo-600' : 'text-gray-500'
+                            className={`mr-3 h-5 w-5 shrink-0 lg:mr-2.5 lg:h-4 lg:w-4 ${
+                              active ? 'text-indigo-600' : 'text-gray-400 lg:text-gray-500'
                             }`}
                           />
                           {item.label}
@@ -342,19 +379,21 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </div>
         </nav>
 
-        <div className="shrink-0 border-t border-gray-200 bg-white p-3">
+        <div className="shrink-0 border-t border-black/[0.06] bg-white/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm lg:bg-white lg:pb-3 lg:backdrop-blur-none">
           {currentAdmin ? (
             <div className="mb-2 min-w-0 px-1">
               <p className="truncate text-sm font-medium text-gray-900">
                 {currentAdmin.name || currentAdmin.email}
               </p>
-              <p className="truncate text-xs text-gray-500">{currentAdmin.email}</p>
+              <p className="mt-0.5 hidden truncate text-xs text-gray-500 lg:block">
+                {currentAdmin.email}
+              </p>
             </div>
           ) : null}
           <button
             type="button"
             onClick={handleSignOut}
-            className="flex w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 hover:text-gray-900"
+            className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 lg:min-h-0 lg:rounded-lg lg:text-gray-700"
           >
             <ArrowRightOnRectangleIcon className="mr-2 h-4 w-4" />
             Sign out
@@ -363,22 +402,26 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-56">
-        <header className="flex items-center gap-2 border-b border-gray-200 bg-white px-3 py-2.5 lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-black/[0.04] bg-[#F2F2F7]/80 px-3 pb-2.5 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+          <span className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight text-gray-900">
+            {mobileTitle}
+          </span>
           <button
             type="button"
-            className="rounded-md p-2 text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-indigo-600 hover:bg-white/70"
             onClick={() => setSidebarOpen(true)}
           >
             <span className="sr-only">Open sidebar</span>
-            <Bars3Icon className="h-5 w-5" />
+            <Bars3Icon className="h-6 w-6" />
           </button>
-          <span className="text-sm font-semibold text-gray-900">Admin Panel</span>
         </header>
 
         <main className="min-w-0 flex-1">
-          <div className="p-3 lg:p-5">{children}</div>
+          <div className="px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-5">
+            {children}
+          </div>
         </main>
       </div>
     </div>
   );
-} 
+}

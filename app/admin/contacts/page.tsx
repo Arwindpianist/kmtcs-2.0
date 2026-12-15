@@ -4,14 +4,23 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import DataTable from '@/app/components/admin/DataTable';
 import {
-  AdminActionButton,
   AdminBadge,
+  AdminDeleteButton,
+  AdminMobileSheet,
   AdminPageHeader,
   AdminPageShell,
   AdminSecondaryButton,
   AdminWrapText,
   adminFieldClass,
 } from '@/app/components/admin/AdminUI';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/components/ui/select';
+import { cn } from '@/app/lib/utils';
 
 type SubmissionType = 'general' | 'training_enquiry' | 'referral_application';
 
@@ -243,6 +252,77 @@ export default function ContactsManagement() {
     },
   ];
 
+  const contactDetailBody = selectedSubmission ? (
+    <>
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-gray-500">Type</h3>
+        <AdminBadge tone={typeBadgeTone[resolveType(selectedSubmission)]}>
+          {typeLabels[resolveType(selectedSubmission)]}
+        </AdminBadge>
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-gray-500">Contact Information</h3>
+        <p className="mb-1 text-sm text-gray-900">{selectedSubmission.name}</p>
+        <p className="mb-1 text-sm text-gray-900">{selectedSubmission.email}</p>
+        {selectedSubmission.phone ? (
+          <p className="text-sm text-gray-900">{selectedSubmission.phone}</p>
+        ) : null}
+        {selectedSubmission.company ? (
+          <p className="mt-1 text-sm text-gray-900">{selectedSubmission.company}</p>
+        ) : null}
+      </div>
+      {selectedSubmission.training_title ? (
+        <div>
+          <h3 className="mb-2 text-sm font-medium text-gray-500">Training</h3>
+          <p className="text-sm text-gray-900">{selectedSubmission.training_title}</p>
+        </div>
+      ) : null}
+      {selectedSubmission.referral_code ? (
+        <div>
+          <h3 className="mb-2 text-sm font-medium text-gray-500">Referral code</h3>
+          <p className="text-sm font-medium text-indigo-700">{selectedSubmission.referral_code}</p>
+        </div>
+      ) : null}
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-gray-500">Message</h3>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">
+          {selectedSubmission.message}
+        </p>
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-gray-500">Status</h3>
+        <Select
+          value={selectedSubmission.status}
+          onValueChange={(value) =>
+            handleStatusChange(selectedSubmission.id, value as ContactSubmission['status'])
+          }
+        >
+          <SelectTrigger className={adminFieldClass}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="new">New</SelectItem>
+            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+            <SelectItem value="archived">Archived</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-gray-500">Submission Date</h3>
+        <p className="text-sm text-gray-900">
+          {new Date(selectedSubmission.created_at).toLocaleString('en-GB')}
+        </p>
+      </div>
+      <div>
+        <h3 className="mb-2 text-sm font-medium text-gray-500">Last Updated</h3>
+        <p className="text-sm text-gray-900">
+          {new Date(selectedSubmission.updated_at).toLocaleString('en-GB')}
+        </p>
+      </div>
+    </>
+  ) : null;
+
   return (
     <AdminPageShell>
       <AdminPageHeader
@@ -289,39 +369,43 @@ export default function ContactsManagement() {
               onRowClick={(item) => setSelectedSubmission(item)}
               actions={(item) => (
                 <>
-                  <select
+                  <Select
                     value={item.status}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      handleStatusChange(item.id, e.target.value as ContactSubmission['status']);
-                    }}
-                    className={`shrink-0 cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-medium ${
-                      item.status === 'new'
-                        ? 'bg-green-100 text-green-800'
-                        : item.status === 'in_progress'
-                          ? 'bg-yellow-100 text-yellow-800'
-                          : item.status === 'completed'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-gray-100 text-gray-800'
-                    }`}
-                    onClick={(e) => e.stopPropagation()}
+                    onValueChange={(value) =>
+                      handleStatusChange(item.id, value as ContactSubmission['status'])
+                    }
                   >
-                    <option value="new">New</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="completed">Completed</option>
-                    <option value="archived">Archived</option>
-                  </select>
-                  <AdminActionButton tone="danger" onClick={() => handleDelete(item.id)}>
-                    Delete
-                  </AdminActionButton>
+                    <SelectTrigger
+                      className={cn(
+                        'h-8 w-[8.5rem] shrink-0 border-0 text-xs font-medium shadow-none focus:ring-1',
+                        item.status === 'new'
+                          ? 'bg-green-100 text-green-800'
+                          : item.status === 'in_progress'
+                            ? 'bg-yellow-100 text-yellow-800'
+                            : item.status === 'completed'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-gray-100 text-gray-800'
+                      )}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="new">New</SelectItem>
+                      <SelectItem value="in_progress">In Progress</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="archived">Archived</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <AdminDeleteButton onClick={() => handleDelete(item.id)} />
                 </>
               )}
             />
           </motion.div>
         </div>
 
-        {selectedSubmission && (
-          <div className="w-full lg:w-1/3 bg-white rounded-xl shadow-sm border border-gray-200 p-8 space-y-6 self-start">
+        {selectedSubmission ? (
+          <div className="hidden w-full self-start space-y-6 rounded-xl border border-gray-200 bg-white p-8 shadow-sm lg:block lg:w-1/3">
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
@@ -329,82 +413,30 @@ export default function ContactsManagement() {
               transition={{ duration: 0.3 }}
             >
               <div className="space-y-6">
-              <div className="flex justify-between items-start">
-                <h2 className="text-2xl font-semibold">Submission Details</h2>
-                <AdminSecondaryButton type="button" onClick={() => setSelectedSubmission(null)} className="!px-2 !py-1">
-                  Close
-                </AdminSecondaryButton>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Type</h3>
-                <AdminBadge tone={typeBadgeTone[resolveType(selectedSubmission)]}>
-                  {typeLabels[resolveType(selectedSubmission)]}
-                </AdminBadge>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Contact Information</h3>
-                <p className="text-sm text-gray-900 mb-1">{selectedSubmission.name}</p>
-                <p className="text-sm text-gray-900 mb-1">{selectedSubmission.email}</p>
-                {selectedSubmission.phone && (
-                  <p className="text-sm text-gray-900">{selectedSubmission.phone}</p>
-                )}
-                {selectedSubmission.company ? (
-                  <p className="text-sm text-gray-900 mt-1">{selectedSubmission.company}</p>
-                ) : null}
-              </div>
-              {selectedSubmission.training_title ? (
-                <div>
-                  <h3 className="text-sm font-medium text-gray-500 mb-2">Training</h3>
-                  <p className="text-sm text-gray-900">{selectedSubmission.training_title}</p>
+                <div className="flex items-start justify-between">
+                  <h2 className="text-2xl font-semibold">Submission Details</h2>
+                  <AdminSecondaryButton
+                    type="button"
+                    onClick={() => setSelectedSubmission(null)}
+                    className="!px-2 !py-1"
+                  >
+                    Close
+                  </AdminSecondaryButton>
                 </div>
-              ) : null}
-              {selectedSubmission.referral_code ? (
-                <div>
-                  <h3 className="text-sm font-medium text-gray-500 mb-2">Referral code</h3>
-                  <p className="text-sm text-indigo-700 font-medium">{selectedSubmission.referral_code}</p>
-                </div>
-              ) : null}
-              <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Message</h3>
-                <p className="text-sm text-gray-900 whitespace-pre-wrap leading-relaxed">
-                  {selectedSubmission.message}
-                </p>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Status</h3>
-                <select
-                  value={selectedSubmission.status}
-                  onChange={(e) =>
-                    handleStatusChange(
-                      selectedSubmission.id,
-                      e.target.value as ContactSubmission['status']
-                    )
-                  }
-                  className={adminFieldClass}
-                >
-                  <option value="new">New</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Submission Date</h3>
-                <p className="text-sm text-gray-900">
-                  {new Date(selectedSubmission.created_at).toLocaleString('en-GB')}
-                </p>
-              </div>
-              <div>
-                <h3 className="text-sm font-medium text-gray-500 mb-2">Last Updated</h3>
-                <p className="text-sm text-gray-900">
-                  {new Date(selectedSubmission.updated_at).toLocaleString('en-GB')}
-                </p>
-              </div>
+                {contactDetailBody}
               </div>
             </motion.div>
           </div>
-        )}
+        ) : null}
       </div>
+
+      <AdminMobileSheet
+        open={Boolean(selectedSubmission)}
+        onClose={() => setSelectedSubmission(null)}
+        title={selectedSubmission?.name || 'Submission details'}
+      >
+        {selectedSubmission ? <div className="space-y-5">{contactDetailBody}</div> : null}
+      </AdminMobileSheet>
     </AdminPageShell>
   );
 }

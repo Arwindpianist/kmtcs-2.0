@@ -5,16 +5,18 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { logger } from '@/app/lib/logger';
 import {
+  AcademicCapIcon,
   ArrowPathIcon,
+  BookOpenIcon,
   BriefcaseIcon,
   CalendarDaysIcon,
   ChevronDownIcon,
   CreditCardIcon,
-  DocumentTextIcon,
+  DocumentArrowUpIcon,
   EnvelopeIcon,
   NewspaperIcon,
-  PlusIcon,
-  UserGroupIcon,
+  UserPlusIcon,
+  UsersIcon,
 } from '@heroicons/react/24/outline';
 import {
   AdminBadge,
@@ -30,7 +32,13 @@ import {
   AdminStaggerItem,
   AdminWrapText,
 } from '@/app/components/admin/AdminUI';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/app/components/ui/dropdown-menu';
 import { AdminDashboardSkeleton } from '@/app/components/skeletons/PageSkeletons';
 
 interface UpcomingEvent {
@@ -154,19 +162,80 @@ type QuickActionTone = keyof typeof quickActionTones;
 const quickActions: Array<{
   href: string;
   label: string;
-  icon: typeof PlusIcon;
+  shortLabel: string;
+  icon: typeof AcademicCapIcon;
   tone: QuickActionTone;
 }> = [
-  { href: '/admin/technical-trainings', label: 'Add technical training', icon: PlusIcon, tone: 'indigo' },
-  { href: '/admin/non-technical-trainings', label: 'Add non-technical training', icon: PlusIcon, tone: 'sky' },
-  { href: '/admin/calendar', label: 'Schedule event', icon: CalendarDaysIcon, tone: 'emerald' },
-  { href: '/admin/brochure-reconciliation?tab=tools', label: 'Upload brochures', icon: DocumentTextIcon, tone: 'amber' },
-  { href: '/admin/payment-links', label: 'Create payment link', icon: CreditCardIcon, tone: 'teal' },
-  { href: '/admin/contacts', label: 'Review contacts', icon: EnvelopeIcon, tone: 'rose' },
-  { href: '/admin/referrals', label: 'Review referrals', icon: UserGroupIcon, tone: 'violet' },
-  { href: '/admin/news', label: 'Publish news', icon: NewspaperIcon, tone: 'orange' },
-  { href: '/admin/services', label: 'Add service', icon: BriefcaseIcon, tone: 'fuchsia' },
-  { href: '/admin/consultants', label: 'Add consultant', icon: UserGroupIcon, tone: 'slate' },
+  {
+    href: '/admin/technical-trainings',
+    label: 'Add technical training',
+    shortLabel: 'Technical',
+    icon: AcademicCapIcon,
+    tone: 'indigo',
+  },
+  {
+    href: '/admin/non-technical-trainings',
+    label: 'Add non-technical training',
+    shortLabel: 'Non-tech',
+    icon: BookOpenIcon,
+    tone: 'sky',
+  },
+  {
+    href: '/admin/calendar',
+    label: 'Schedule event',
+    shortLabel: 'Calendar',
+    icon: CalendarDaysIcon,
+    tone: 'emerald',
+  },
+  {
+    href: '/admin/brochure-reconciliation?tab=tools',
+    label: 'Upload brochures',
+    shortLabel: 'Brochures',
+    icon: DocumentArrowUpIcon,
+    tone: 'amber',
+  },
+  {
+    href: '/admin/payment-links',
+    label: 'Create payment link',
+    shortLabel: 'Payment',
+    icon: CreditCardIcon,
+    tone: 'teal',
+  },
+  {
+    href: '/admin/contacts',
+    label: 'Review contacts',
+    shortLabel: 'Contacts',
+    icon: EnvelopeIcon,
+    tone: 'rose',
+  },
+  {
+    href: '/admin/referrals',
+    label: 'Review referrals',
+    shortLabel: 'Referrals',
+    icon: UsersIcon,
+    tone: 'violet',
+  },
+  {
+    href: '/admin/news',
+    label: 'Publish news',
+    shortLabel: 'News',
+    icon: NewspaperIcon,
+    tone: 'orange',
+  },
+  {
+    href: '/admin/services',
+    label: 'Add service',
+    shortLabel: 'Services',
+    icon: BriefcaseIcon,
+    tone: 'fuchsia',
+  },
+  {
+    href: '/admin/consultants',
+    label: 'Add consultant',
+    shortLabel: 'Consultants',
+    icon: UserPlusIcon,
+    tone: 'slate',
+  },
 ];
 
 function formatDateTime(value: string) {
@@ -372,12 +441,41 @@ export default function AdminDashboard() {
       <AdminPageHeader
         title="Dashboard"
         actions={
-          <AdminSecondaryButton onClick={() => loadDashboard(true)} disabled={refreshing}>
-            <ArrowPathIcon className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
-          </AdminSecondaryButton>
+          <span className="hidden lg:contents">
+            <AdminSecondaryButton onClick={() => loadDashboard(true)} disabled={refreshing}>
+              <ArrowPathIcon className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </AdminSecondaryButton>
+          </span>
         }
       />
+
+      {/* Mobile: quick actions first, icon-forward */}
+      <div className="mb-4 lg:hidden">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            const tone = quickActionTones[action.tone];
+            return (
+              <Link
+                key={`mobile-${action.href}`}
+                href={action.href}
+                title={action.label}
+                className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-1.5 active:scale-[0.97]"
+              >
+                <span
+                  className={`flex h-12 w-12 items-center justify-center rounded-2xl shadow-sm ${tone.icon}`}
+                >
+                  <Icon className="h-6 w-6" />
+                </span>
+                <span className="w-full truncate text-center text-[11px] font-medium leading-tight text-slate-600">
+                  {action.shortLabel}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
 
       {attentionItems.length > 0 ? (
         <AdminCallout tone="amber">
@@ -412,8 +510,8 @@ export default function AdminDashboard() {
           ))}
         </AdminStagger>
 
-        <Popover>
-          <PopoverTrigger asChild>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <button
               type="button"
               className="inline-flex min-h-[5.5rem] shrink-0 items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3 text-sm font-medium text-slate-700 shadow-sm shadow-slate-900/[0.03] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md active:scale-[0.98] lg:w-36"
@@ -421,17 +519,14 @@ export default function AdminDashboard() {
               More
               <ChevronDownIcon className="size-4 text-slate-500" />
             </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 rounded-2xl border-slate-200 p-2 shadow-lg">
-            <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              More metrics
-            </p>
-            <div className="flex flex-col gap-0.5">
-              {moreMetrics.map((item) => (
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuLabel>More metrics</DropdownMenuLabel>
+            {moreMetrics.map((item) => (
+              <DropdownMenuItem key={item.href + item.label} asChild>
                 <Link
-                  key={item.href + item.label}
                   href={item.href}
-                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+                  className="flex cursor-pointer items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-900">{item.label}</p>
@@ -441,10 +536,10 @@ export default function AdminDashboard() {
                     {item.value}
                   </span>
                 </Link>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="mb-6 grid grid-cols-1 items-stretch gap-6 xl:grid-cols-3">
@@ -565,44 +660,48 @@ export default function AdminDashboard() {
         </AdminPanel>
       </div>
 
-      <AdminPanel title="Quick actions">
-        <AdminStagger className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            const tone = quickActionTones[action.tone];
-            return (
-              <AdminStaggerItem key={action.href + action.label}>
-                <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.98 }}>
-                  <Link
-                    href={action.href}
-                    className={`inline-flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium shadow-sm backdrop-blur-sm transition-all duration-200 hover:shadow-md ${tone.card}`}
-                  >
-                    <span className={`flex size-7 items-center justify-center rounded-lg shadow-sm ${tone.icon}`}>
-                      <Icon className="size-4" />
-                    </span>
-                    {action.label}
-                  </Link>
-                </motion.div>
-              </AdminStaggerItem>
-            );
-          })}
-        </AdminStagger>
+      <div className="hidden lg:block">
+        <AdminPanel title="Quick actions">
+          <AdminStagger className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              const tone = quickActionTones[action.tone];
+              return (
+                <AdminStaggerItem key={action.href + action.label}>
+                  <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                    <Link
+                      href={action.href}
+                      className={`inline-flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium shadow-sm backdrop-blur-sm transition-all duration-200 hover:shadow-md ${tone.card}`}
+                    >
+                      <span
+                        className={`flex size-7 items-center justify-center rounded-lg shadow-sm ${tone.icon}`}
+                      >
+                        <Icon className="size-4" />
+                      </span>
+                      {action.label}
+                    </Link>
+                  </motion.div>
+                </AdminStaggerItem>
+              );
+            })}
+          </AdminStagger>
 
-        {stats.missingBrochures > 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-2.5 shadow-sm backdrop-blur-sm"
-          >
-            <p className="text-sm text-amber-900">
-              {stats.missingBrochures} trainings still need brochure PDFs.
-            </p>
-            <AdminPrimaryButton href="/admin/brochure-reconciliation?tab=alerts">
-              Resolve alerts
-            </AdminPrimaryButton>
-          </motion.div>
-        ) : null}
-      </AdminPanel>
+          {stats.missingBrochures > 0 ? (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-2.5 shadow-sm backdrop-blur-sm"
+            >
+              <p className="text-sm text-amber-900">
+                {stats.missingBrochures} trainings still need brochure PDFs.
+              </p>
+              <AdminPrimaryButton href="/admin/brochure-reconciliation?tab=alerts">
+                Resolve alerts
+              </AdminPrimaryButton>
+            </motion.div>
+          ) : null}
+        </AdminPanel>
+      </div>
     </AdminPageShell>
   );
 }

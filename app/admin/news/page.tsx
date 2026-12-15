@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import DataTable from '@/app/components/admin/DataTable';
 import {
-  AdminActionButton,
+  AdminDeleteButton,
+  AdminEditButton,
   AdminBadge,
+  AdminFab,
   AdminMetricCard,
   AdminPageHeader,
   AdminPageShell,
@@ -17,6 +19,12 @@ import {
 } from '@/app/components/admin/AdminUI';
 import { logger } from '@/app/lib/logger';
 import type { NewsContentBlock, NewsRecord } from '@/app/lib/db/newsRepository';
+import { Button } from '@/app/components/ui/button';
+import { FileUpload } from '@/app/components/ui/file-upload';
+import { Input } from '@/app/components/ui/input';
+import { Label } from '@/app/components/ui/label';
+import { Switch } from '@/app/components/ui/switch';
+import { cn } from '@/app/lib/utils';
 
 type ImageSourceMode = 'upload' | 'url';
 type BlockDraft = NewsContentBlock & { localKey: string };
@@ -94,8 +102,8 @@ function ImageSourceFields({
   onModeChange,
   urlValue,
   onUrlChange,
-  fileInputRef,
-  onFileChange,
+  onFileSelect,
+  fileName,
   previewUrl,
   compact = false,
 }: {
@@ -103,63 +111,64 @@ function ImageSourceFields({
   onModeChange: (mode: ImageSourceMode) => void;
   urlValue: string;
   onUrlChange: (value: string) => void;
-  fileInputRef?: React.RefObject<HTMLInputElement | null>;
-  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onFileSelect: (file: File | null) => void;
+  fileName?: string | null;
   previewUrl: string | null;
   compact?: boolean;
 }) {
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-md border border-gray-200 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => onModeChange('upload')}
-            className={`px-2.5 py-1 text-xs font-medium ${
-              mode === 'upload' ? 'bg-yellow-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            Upload
-          </button>
-          <button
-            type="button"
-            onClick={() => onModeChange('url')}
-            className={`px-2.5 py-1 text-xs font-medium border-l border-gray-200 ${
-              mode === 'url' ? 'bg-yellow-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
-            }`}
-          >
-            URL
-          </button>
-        </div>
-        {mode === 'upload' ? (
-          <input
-            type="file"
-            accept="image/*"
-            ref={fileInputRef}
-            onChange={onFileChange}
-            className="flex-1 min-w-[180px] text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-yellow-50 file:text-yellow-700 hover:file:bg-yellow-100"
-          />
-        ) : (
-          <input
-            type="url"
-            value={urlValue}
-            onChange={(e) => onUrlChange(e.target.value)}
-            placeholder="https://example.com/image.jpg"
-            className="flex-1 min-w-[180px] px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
-          />
-        )}
+    <div className="space-y-3">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+        <Button
+          type="button"
+          size="sm"
+          variant={mode === 'upload' ? 'default' : 'ghost'}
+          className={cn('h-8 rounded-lg px-3 text-xs', mode !== 'upload' && 'text-slate-600')}
+          onClick={() => onModeChange('upload')}
+        >
+          Upload
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={mode === 'url' ? 'default' : 'ghost'}
+          className={cn('h-8 rounded-lg px-3 text-xs', mode !== 'url' && 'text-slate-600')}
+          onClick={() => onModeChange('url')}
+        >
+          URL
+        </Button>
       </div>
 
-      {previewUrl && (
+      {mode === 'upload' ? (
+        <FileUpload
+          accept="image/*"
+          label={compact ? 'Upload image' : 'Upload cover image'}
+          description="JPG, PNG, or WebP"
+          buttonLabel="Choose image"
+          valueLabel={fileName || null}
+          onFiles={(files) => onFileSelect(files[0] || null)}
+          onClear={() => onFileSelect(null)}
+        />
+      ) : (
+        <Input
+          type="url"
+          value={urlValue}
+          onChange={(e) => onUrlChange(e.target.value)}
+          placeholder="https://example.com/image.jpg"
+          className="min-w-[180px]"
+        />
+      )}
+
+      {previewUrl ? (
         <img
           src={previewUrl}
           alt="Preview"
-          className={`${compact ? 'h-16 w-28' : 'h-24 w-40'} object-cover rounded border border-gray-200`}
+          className={`${compact ? 'h-16 w-28' : 'h-24 w-40'} rounded-xl border border-gray-200 object-cover shadow-sm`}
           onError={(e) => {
             e.currentTarget.style.display = 'none';
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -184,8 +193,6 @@ export default function NewsManagement() {
   const [coverUrl, setCoverUrl] = useState('');
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  const coverFileRef = useRef<HTMLInputElement>(null);
-
   const [blockImageFiles, setBlockImageFiles] = useState<Record<string, File | null>>({});
   const [blockImageModes, setBlockImageModes] = useState<Record<string, ImageSourceMode>>({});
 
@@ -224,7 +231,6 @@ export default function NewsManagement() {
     setExpandedBlocks({});
     setBlockImageFiles({});
     setBlockImageModes({});
-    if (coverFileRef.current) coverFileRef.current.value = '';
     setShowForm(keepOpen);
   };
 
@@ -263,10 +269,12 @@ export default function NewsManagement() {
     setShowForm(true);
   };
 
-  const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleCoverFileSelect = (file: File | null) => {
     setCoverFile(file);
+    if (!file) {
+      setCoverPreview(editingNews?.cover_image_url || null);
+      return;
+    }
     const reader = new FileReader();
     reader.onloadend = () => setCoverPreview(reader.result as string);
     reader.readAsDataURL(file);
@@ -433,18 +441,21 @@ export default function NewsManagement() {
 
   return (
     <AdminPageShell>
-      <div className="space-y-4">
+      <div className={showForm ? 'space-y-4' : 'space-y-4 max-lg:pb-20'}>
       <AdminPageHeader
         title="Manage News"
         description="Publish structured company updates"
         actions={
           <AdminPrimaryButton
+            className="max-lg:!hidden"
             onClick={showForm && !editingNews ? () => resetForm(false) : openCreateForm}
           >
             {showForm && !editingNews ? 'Close Form' : 'Add News Post'}
           </AdminPrimaryButton>
         }
       />
+
+      <AdminFab label="Add news" hidden={showForm} onClick={openCreateForm} />
 
       <div className="grid grid-cols-3 gap-3">
         <AdminMetricCard label="Total" value={newsItems.length} tone="slate" />
@@ -494,25 +505,25 @@ export default function NewsManagement() {
                       placeholder="Announcement title"
                     />
                   </div>
-                  <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                  <div className="lg:col-span-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">Published date</label>
-                      <input
+                      <label className="mb-1 block text-xs font-medium text-gray-600">Published date</label>
+                      <Input
                         type="datetime-local"
                         value={publishedAt}
                         onChange={(e) => setPublishedAt(e.target.value)}
-                        className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
                       />
                     </div>
-                    <label className="inline-flex items-center gap-2 text-xs text-gray-700 mt-auto pb-1">
-                      <input
-                        type="checkbox"
+                    <div className="mt-auto flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                      <Label htmlFor="news-published" className="text-xs text-gray-700">
+                        Published
+                      </Label>
+                      <Switch
+                        id="news-published"
                         checked={status}
-                        onChange={(e) => setStatus(e.target.checked)}
-                        className="rounded border-gray-300 text-yellow-600 focus:ring-yellow-500"
+                        onCheckedChange={setStatus}
                       />
-                      Published
-                    </label>
+                    </div>
                   </div>
                 </div>
 
@@ -560,8 +571,8 @@ export default function NewsManagement() {
                               setCoverUrl(value);
                               setCoverPreview(value || null);
                             }}
-                            fileInputRef={coverFileRef}
-                            onFileChange={handleCoverFileChange}
+                            onFileSelect={handleCoverFileSelect}
+                            fileName={coverFile?.name || null}
                             previewUrl={coverPreview}
                           />
                         </div>
@@ -685,25 +696,27 @@ export default function NewsManagement() {
                                           }
                                           urlValue={block.url.startsWith('data:') ? '' : block.url}
                                           onUrlChange={(value) => updateBlock(block.localKey, { url: value })}
-                                          onFileChange={(e) => {
-                                            const file = e.target.files?.[0] || null;
+                                          fileName={blockImageFiles[block.localKey]?.name || null}
+                                          onFileSelect={(file) => {
                                             setBlockImageFiles((prev) => ({ ...prev, [block.localKey]: file }));
-                                            if (file) {
-                                              const reader = new FileReader();
-                                              reader.onloadend = () => {
-                                                updateBlock(block.localKey, { url: reader.result as string });
-                                              };
-                                              reader.readAsDataURL(file);
+                                            if (!file) {
+                                              updateBlock(block.localKey, { url: '' });
+                                              return;
                                             }
+                                            const reader = new FileReader();
+                                            reader.onloadend = () => {
+                                              updateBlock(block.localKey, { url: reader.result as string });
+                                            };
+                                            reader.readAsDataURL(file);
                                           }}
                                           previewUrl={block.url || null}
                                         />
-                                        <input
+                                        <Input
                                           type="text"
                                           value={block.caption || ''}
                                           onChange={(e) => updateBlock(block.localKey, { caption: e.target.value })}
                                           placeholder="Optional caption"
-                                          className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-yellow-500 focus:border-transparent bg-white"
+                                          className="bg-white"
                                         />
                                       </>
                                     )}
@@ -815,12 +828,8 @@ export default function NewsManagement() {
           emptyMessage="No news posts found."
           actions={(item) => (
             <>
-              <AdminActionButton tone="primary" onClick={() => handleEdit(item)}>
-                Edit
-              </AdminActionButton>
-              <AdminActionButton tone="danger" onClick={() => handleDelete(item.id)}>
-                Delete
-              </AdminActionButton>
+              <AdminEditButton onClick={() => handleEdit(item)} />
+              <AdminDeleteButton onClick={() => handleDelete(item.id)} />
             </>
           )}
           onRowClick={(item) => handleEdit(item)}
