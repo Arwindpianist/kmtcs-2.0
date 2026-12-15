@@ -4,6 +4,17 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminWrapText,
+  adminFieldClass,
+} from '@/app/components/admin/AdminUI';
 import { logger } from '@/app/lib/logger';
 
 interface ConsultingService {
@@ -181,40 +192,25 @@ export default function ConsultingServicesAdmin() {
   }
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div>
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center mb-6 lg:mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">Consulting Services</h1>
-              <p className="text-gray-600">Manage professional consulting and advisory services</p>
-            </div>
-            <button
-          onClick={() => setShowForm(true)}
-          className="mt-4 lg:mt-0 bg-purple-600 text-white px-4 lg:px-6 py-2 lg:py-3 rounded-lg hover:bg-purple-700 transition-colors font-medium text-sm lg:text-base"
-        >
-          Add New Service
-        </button>
-          </div>
-        </motion.div>
-      </div>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Consulting Services"
+        description="Manage professional consulting and advisory services"
+        actions={
+          !showForm ? (
+            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New Service</AdminPrimaryButton>
+          ) : null
+        }
+      />
 
       {showForm ? (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 lg:p-8 mb-6 lg:mb-8">
+        <AdminPanel title={editingService ? 'Edit Service' : 'Add New Service'}>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
           >
-            <h2 className="text-2xl font-semibold mb-6">
-              {editingService ? 'Edit Service' : 'Add New Service'}
-            </h2>
           <form onSubmit={handleSave} className="space-y-6">
             {/* Basic Information */}
             <div className="bg-white p-6 rounded-lg shadow">
@@ -228,7 +224,7 @@ export default function ConsultingServicesAdmin() {
                     type="text"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className={adminFieldClass}
                     required
                   />
                 </div>
@@ -242,7 +238,7 @@ export default function ConsultingServicesAdmin() {
                     value={formData.duration}
                     onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                     placeholder="e.g., 2 weeks, 3 months"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className={adminFieldClass}
                   />
                 </div>
 
@@ -256,7 +252,7 @@ export default function ConsultingServicesAdmin() {
                     value={formData.price || ''}
                     onChange={(e) => setFormData({ ...formData, price: e.target.value ? parseFloat(e.target.value) : null })}
                     placeholder="e.g., 5000.00"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className={adminFieldClass}
                   />
                 </div>
 
@@ -268,7 +264,7 @@ export default function ConsultingServicesAdmin() {
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     rows={3}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                    className={adminFieldClass}
                     required
                   />
                 </div>
@@ -286,7 +282,7 @@ export default function ConsultingServicesAdmin() {
                       value={objective}
                       onChange={(e) => updateObjective(index, e.target.value)}
                       placeholder={`Objective ${index + 1}`}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className={adminFieldClass}
                     />
                     <button
                       type="button"
@@ -297,13 +293,9 @@ export default function ConsultingServicesAdmin() {
                     </button>
                   </div>
                 ))}
-                <button
-                  type="button"
-                  onClick={addObjective}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700"
-                >
+                <AdminPrimaryButton type="button" onClick={addObjective}>
                   Add Objective
-                </button>
+                </AdminPrimaryButton>
               </div>
             </div>
 
@@ -315,7 +307,7 @@ export default function ConsultingServicesAdmin() {
                 onChange={(e) => setFormData({ ...formData, service_contents: e.target.value })}
                 rows={6}
                 placeholder="Describe the detailed contents and scope of this service..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -327,7 +319,7 @@ export default function ConsultingServicesAdmin() {
                 onChange={(e) => setFormData({ ...formData, target_audience: e.target.value })}
                 rows={3}
                 placeholder="Who is this service designed for?"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -339,7 +331,7 @@ export default function ConsultingServicesAdmin() {
                 onChange={(e) => setFormData({ ...formData, methodology: e.target.value })}
                 rows={3}
                 placeholder="Describe the approach and methodology used..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -351,30 +343,22 @@ export default function ConsultingServicesAdmin() {
                 onChange={(e) => setFormData({ ...formData, deliverables: e.target.value })}
                 rows={3}
                 placeholder="What will be delivered to the client?"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                className={adminFieldClass}
               />
             </div>
 
             {/* Form Actions */}
-            <div className="flex justify-end space-x-4">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-              >
+            <div className="flex justify-end gap-2">
+              <AdminSecondaryButton type="button" onClick={handleCancel}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50"
-              >
+              </AdminSecondaryButton>
+              <AdminPrimaryButton type="submit" disabled={saving}>
                 {saving ? 'Saving...' : editingService ? 'Update Service' : 'Create Service'}
-              </button>
+              </AdminPrimaryButton>
             </div>
           </form>
           </motion.div>
-        </div>
+        </AdminPanel>
       ) : (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -392,9 +376,11 @@ export default function ConsultingServicesAdmin() {
               headerClassName: 'text-left',
               cellClassName: 'whitespace-normal break-words',
               render: (service: ConsultingService) => (
-                <div className="space-y-1">
-                  <div className="font-semibold text-gray-900 leading-snug">{service.title}</div>
-                  <p className="text-sm text-gray-500 line-clamp-2 leading-relaxed">{service.description}</p>
+                <div className="min-w-0 space-y-1">
+                  <AdminWrapText className="font-semibold text-gray-900 leading-snug">{service.title}</AdminWrapText>
+                  <AdminWrapText lines={2} className="text-sm text-gray-500 leading-relaxed">
+                    {service.description}
+                  </AdminWrapText>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700">
                       {service.objectives?.length || 0} objectives
@@ -434,17 +420,13 @@ export default function ConsultingServicesAdmin() {
               key: 'status',
               label: 'Status',
               sortable: true,
-              width: '10%',
+              width: '1%',
               headerClassName: 'text-left',
               cellClassName: 'whitespace-nowrap',
               render: (service: ConsultingService) => (
-                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                  service.status 
-                    ? 'bg-green-100 text-green-800' 
-                    : 'bg-red-100 text-red-800'
-                }`}>
+                <AdminBadge tone={service.status ? 'emerald' : 'rose'}>
                   {service.status ? 'Active' : 'Inactive'}
-                </span>
+                </AdminBadge>
               )
             },
             {
@@ -481,31 +463,19 @@ export default function ConsultingServicesAdmin() {
           loading={loading}
           emptyMessage="No consulting services found. Click 'Add New Service' to get started."
           actions={(service) => (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEdit(service);
-                }}
-                className="text-purple-600 hover:text-purple-800 px-3 py-1 rounded border border-purple-600 hover:bg-purple-50 transition-colors text-xs"
-              >
+            <>
+              <AdminActionButton tone="primary" onClick={() => handleEdit(service)}>
                 Edit
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(service.id);
-                }}
-                className="text-red-600 hover:text-red-800 px-3 py-1 rounded border border-red-600 hover:bg-red-50 transition-colors text-xs"
-              >
+              </AdminActionButton>
+              <AdminActionButton tone="danger" onClick={() => handleDelete(service.id)}>
                 Delete
-              </button>
-            </div>
+              </AdminActionButton>
+            </>
           )}
           onRowClick={(service) => handleEdit(service)}
         />
         </motion.div>
       )}
-    </div>
+    </AdminPageShell>
   );
 } 

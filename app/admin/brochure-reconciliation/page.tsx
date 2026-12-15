@@ -1,17 +1,36 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { ExclamationTriangleIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
 import { logger } from '@/app/lib/logger';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
+import DataTable from '@/app/components/admin/DataTable';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminCallout,
+  AdminMetricCard,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminWrapText,
+  adminFieldClass,
+} from '@/app/components/admin/AdminUI';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
+type BrochureTab = 'alerts' | 'tools';
 
 interface TrainingRow {
   id: string;
   title: string;
   table_name: TrainingTable;
+  status?: boolean | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 interface BlobRow {
@@ -56,7 +75,12 @@ function confirmWithToast(message: string) {
   });
 }
 
-export default function BrochureReconciliationPage() {
+function BrochureReconciliationContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'tools' ? 'tools' : 'alerts';
+
+  const [activeTab, setActiveTab] = useState<BrochureTab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploadingBatch, setUploadingBatch] = useState(false);
@@ -65,16 +89,27 @@ export default function BrochureReconciliationPage() {
   const [unlinkedBlobs, setUnlinkedBlobs] = useState<BlobRow[]>([]);
   const [duplicateGroups, setDuplicateGroups] = useState<DuplicateGroup[]>([]);
   const [selectedBlobByTraining, setSelectedBlobByTraining] = useState<Record<string, string>>({});
+  const batchInputRef = useRef<HTMLInputElement>(null);
 
   const loadState = useCallback(async () => {
     try {
-      const response = await fetch('/api/admin/brochure-reconciliation');
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Failed to load reconciliation data');
+      const [alertsResponse, reconciliationResponse] = await Promise.all([
+        fetch('/api/admin/brochure-alerts'),
+        fetch('/api/admin/brochure-reconciliation'),
+      ]);
+      const alertsPayload = await alertsResponse.json();
+      const reconciliationPayload = await reconciliationResponse.json();
 
-      setMissingTrainings(payload.data?.missingTrainings || []);
-      setUnlinkedBlobs(payload.data?.unlinkedBlobs || []);
-      setDuplicateGroups(payload.data?.duplicateGroups || []);
+      if (!alertsResponse.ok) {
+        throw new Error(alertsPayload.error || 'Failed to load brochure alerts');
+      }
+      if (!reconciliationResponse.ok) {
+        throw new Error(reconciliationPayload.error || 'Failed to load reconciliation data');
+      }
+
+      setMissingTrainings(alertsPayload.data?.missingTrainings || []);
+      setUnlinkedBlobs(reconciliationPayload.data?.unlinkedBlobs || []);
+      setDuplicateGroups(reconciliationPayload.data?.duplicateGroups || []);
     } catch (error) {
       logger.error('Load brochure reconciliation error:', error);
       toast.error('Unable to load brochure reconciliation data.');
@@ -87,6 +122,16 @@ export default function BrochureReconciliationPage() {
     loadState();
   }, [loadState]);
 
+  useEffect(() => {
+    const tab = searchParams.get('tab') === 'tools' ? 'tools' : 'alerts';
+    setActiveTab(tab);
+  }, [searchParams]);
+
+  const setTab = (tab: BrochureTab) => {
+    setActiveTab(tab);
+    router.replace(`/admin/brochure-reconciliation?tab=${tab}`);
+  };
+
   const duplicateDeletionCandidates = useMemo(() => {
     let count = 0;
     for (const group of duplicateGroups) {
@@ -94,6 +139,20 @@ export default function BrochureReconciliationPage() {
     }
     return count;
   }, [duplicateGroups]);
+
+  const alertCounts = useMemo(() => {
+    const technical = missingTrainings.filter((row) => row.table_name === 'technical_trainings').length;
+    const nonTechnical = missingTrainings.filter(
+      (row) => row.table_name === 'non_technical_trainings'
+    ).length;
+    const active = missingTrainings.filter((row) => row.status).length;
+    return {
+      total: missingTrainings.length,
+      technical,
+      nonTechnical,
+      active,
+    };
+  }, [missingTrainings]);
 
   const linkBrochure = async (training: TrainingRow) => {
     const blobUrl = selectedBlobByTraining[training.id];
@@ -216,9 +275,7 @@ export default function BrochureReconciliationPage() {
     const confirmed = await confirmWithToast(
       'Delete ALL brochure files and clear all training/event brochure links? This cannot be undone.'
     );
-    if (!confirmed) {
-      return;
-    }
+    if (!confirmed) return;
 
     setBusy(true);
     try {
@@ -242,150 +299,320 @@ export default function BrochureReconciliationPage() {
   if (loading) return <AdminTablePageSkeleton />;
 
   return (
-    <div className="mx-auto max-w-7xl p-4 lg:p-8">
-      <div className="mb-6">
-        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}>
-          <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Brochure Reconciliation</h1>
-          <p className="text-sm text-gray-600 mt-2">
-            Link existing Blob brochures to older trainings and safely remove duplicate unlinked files.
-          </p>
-        </motion.div>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Brochure Reconciliation"
+        description="Alerts for trainings missing brochures, plus upload/link/cleanup tools."
+        actions={
+          activeTab === 'alerts' ? (
+            <AdminPrimaryButton onClick={() => setTab('tools')}>Open tools</AdminPrimaryButton>
+          ) : (
+            <AdminSecondaryButton onClick={() => setTab('alerts')}>
+              View alerts ({alertCounts.total})
+            </AdminSecondaryButton>
+          )
+        }
+      />
+
+      <div className="mb-5 inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+        <button
+          type="button"
+          onClick={() => setTab('alerts')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+            activeTab === 'alerts'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <ExclamationTriangleIcon className="h-4 w-4" />
+          Alerts
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs ${
+              activeTab === 'alerts' ? 'bg-amber-50 text-amber-800' : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            {alertCounts.total}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('tools')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
+            activeTab === 'tools'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <WrenchScrewdriverIcon className="h-4 w-4" />
+          Tools
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
-          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">Batch PDF Upload</h2>
-              <p className="mt-1 text-sm text-gray-600">
-                Upload multiple brochure PDFs at once. They appear under unlinked blobs so you can link each to a training.
+      {activeTab === 'alerts' ? (
+        <>
+          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <AdminMetricCard label="Missing total" value={alertCounts.total} tone="amber" />
+            <AdminMetricCard label="Technical" value={alertCounts.technical} tone="indigo" />
+            <AdminMetricCard label="Non-technical" value={alertCounts.nonTechnical} tone="sky" />
+            <AdminMetricCard label="Active missing" value={alertCounts.active} tone="rose" />
+          </div>
+
+          {alertCounts.total > 0 ? (
+            <AdminCallout
+              tone="amber"
+              icon={<ExclamationTriangleIcon className="h-5 w-5 text-amber-600" />}
+            >
+              <p className="font-medium">
+                {alertCounts.total} training{alertCounts.total === 1 ? '' : 's'} still need brochure PDFs.
               </p>
-            </div>
-            <label className="inline-flex cursor-pointer items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-              {uploadingBatch ? 'Uploading...' : 'Select PDFs'}
-              <input
-                type="file"
-                accept="application/pdf"
-                multiple
-                disabled={uploadingBatch || busy}
-                onChange={handleBatchUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
-          {batchProgress ? <p className="text-sm text-indigo-700">{batchProgress}</p> : null}
-        </section>
-
-        <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">Global Purge</h2>
-            <button
-              type="button"
-              onClick={purgeAllBrochures}
-              disabled={busy}
-              className="rounded-lg border border-red-600 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
-            >
-              Purge All Brochures (Supabase Links + Blob Files)
-            </button>
-          </div>
-          <p className="text-sm text-gray-600">
-            Use this once to fully reset brochure data: remove all linked brochure metadata from trainings/events and
-            delete all brochure blobs.
-          </p>
-        </section>
-
-        <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">Duplicate Blob Cleanup</h2>
-            <button
-              type="button"
-              onClick={cleanupDuplicates}
-              disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              Remove Duplicate Unlinked Blobs
-            </button>
-          </div>
-          <p className="text-sm text-gray-600">
-            Duplicate groups: <span className="font-medium">{duplicateGroups.length}</span> | Estimated deletion candidates:{' '}
-            <span className="font-medium">{duplicateDeletionCandidates}</span>
-          </p>
-        </section>
-
-        <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Trainings Missing Brochure Links ({missingTrainings.length})
-          </h2>
-          {missingTrainings.length === 0 ? (
-            <p className="text-sm text-gray-500">All trainings already have linked brochures.</p>
+              <p className="mt-0.5 text-amber-800/80">
+                Use the Tools tab to batch-upload PDFs and link them to these trainings.
+              </p>
+            </AdminCallout>
           ) : (
-            <div className="space-y-3">
-              {missingTrainings.map((training) => (
-                <div key={training.id} className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-medium text-gray-900 text-sm">{training.title}</p>
-                  <p className="text-xs text-gray-500 mb-2">
-                    {training.table_name === 'technical_trainings' ? 'Technical Training' : 'Non-Technical Training'}
-                  </p>
-                  <div className="flex flex-col gap-2 md:flex-row">
-                    <select
-                      value={selectedBlobByTraining[training.id] || ''}
-                      onChange={(event) =>
-                        setSelectedBlobByTraining((prev) => ({ ...prev, [training.id]: event.target.value }))
-                      }
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                      <option value="">Select unlinked brochure blob...</option>
-                      {unlinkedBlobs.map((blob) => (
-                        <option key={blob.url} value={blob.url}>
-                          {blob.pathname}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => linkBrochure(training)}
-                      disabled={busy}
-                      className="rounded-lg border border-indigo-600 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60"
-                    >
-                      Link Brochure
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <AdminCallout tone="emerald">
+              All trainings have brochure links. No brochure alerts right now.
+            </AdminCallout>
           )}
-        </section>
 
-        <section className="rounded-xl border border-gray-200 bg-white p-4 lg:p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
-            Unlinked Brochure Blobs ({unlinkedBlobs.length})
-          </h2>
-          {unlinkedBlobs.length === 0 ? (
-            <p className="text-sm text-gray-500">No unlinked brochure blobs found.</p>
-          ) : (
-            <div className="space-y-2">
-              {unlinkedBlobs.map((blob) => (
-                <div key={blob.url} className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3 md:flex-row md:items-center md:justify-between">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-gray-900">{blob.pathname}</p>
-                    <p className="text-xs text-gray-500">
-                      {(blob.size / 1024).toFixed(1)} KB
+          <DataTable
+            data={missingTrainings}
+            searchable
+            searchPlaceholder="Search missing brochure trainings..."
+            pageSize={25}
+            emptyMessage="No trainings are missing brochures."
+            columns={[
+              {
+                key: 'title',
+                label: 'Training',
+                sortable: true,
+                width: '46%',
+                render: (item) => (
+                  <AdminWrapText className="font-medium text-slate-900">{item.title}</AdminWrapText>
+                ),
+              },
+              {
+                key: 'table_name',
+                label: 'Type',
+                sortable: true,
+                width: '1%',
+                cellClassName: 'whitespace-nowrap',
+                render: (item) => (
+                  <AdminBadge tone={item.table_name === 'technical_trainings' ? 'indigo' : 'sky'}>
+                    {item.table_name === 'technical_trainings' ? 'Tech' : 'Non-tech'}
+                  </AdminBadge>
+                ),
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                sortable: true,
+                width: '1%',
+                cellClassName: 'whitespace-nowrap',
+                render: (item) => (
+                  <AdminBadge tone={item.status ? 'emerald' : 'slate'}>
+                    {item.status ? 'Active' : 'Inactive'}
+                  </AdminBadge>
+                ),
+              },
+              {
+                key: 'updated_at',
+                label: 'Updated',
+                sortable: true,
+                width: '1%',
+                cellClassName: 'whitespace-nowrap',
+                render: (item) => (
+                  <span className="text-xs text-slate-600">
+                    {item.updated_at || item.created_at
+                      ? new Date(item.updated_at || item.created_at || '').toLocaleDateString('en-GB')
+                      : '—'}
+                  </span>
+                ),
+              },
+            ]}
+            filters={[
+              {
+                key: 'table_name',
+                label: 'Type',
+                type: 'select',
+                options: [
+                  { value: 'technical_trainings', label: 'Technical' },
+                  { value: 'non_technical_trainings', label: 'Non-technical' },
+                ],
+              },
+            ]}
+            actions={(item) => (
+              <>
+                <AdminActionButton
+                  tone="primary"
+                  title="Resolve in tools"
+                  onClick={() => {
+                    setSelectedBlobByTraining((prev) => ({ ...prev, [item.id]: prev[item.id] || '' }));
+                    setTab('tools');
+                  }}
+                >
+                  Resolve
+                </AdminActionButton>
+                <AdminActionButton
+                  tone="neutral"
+                  title="Open training list"
+                  onClick={() =>
+                    router.push(
+                      item.table_name === 'technical_trainings'
+                        ? '/admin/technical-trainings'
+                        : '/admin/non-technical-trainings'
+                    )
+                  }
+                >
+                  Open
+                </AdminActionButton>
+              </>
+            )}
+          />
+        </>
+      ) : (
+        <div className="grid grid-cols-1 gap-6">
+          <AdminPanel
+            title="Batch PDF Upload"
+            description="Upload multiple brochure PDFs at once. They appear under unlinked blobs so you can link each to a training."
+            footer={
+              <>
+                <AdminPrimaryButton
+                  type="button"
+                  disabled={uploadingBatch || busy}
+                  onClick={() => batchInputRef.current?.click()}
+                >
+                  {uploadingBatch ? 'Uploading...' : 'Select PDFs'}
+                </AdminPrimaryButton>
+                <input
+                  ref={batchInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  multiple
+                  disabled={uploadingBatch || busy}
+                  onChange={handleBatchUpload}
+                  className="hidden"
+                />
+              </>
+            }
+          >
+            {batchProgress ? <p className="text-sm text-indigo-700">{batchProgress}</p> : null}
+          </AdminPanel>
+
+          <AdminPanel title={`Trainings Missing Brochure Links (${missingTrainings.length})`}>
+            {missingTrainings.length === 0 ? (
+              <p className="text-sm text-slate-500">All trainings already have linked brochures.</p>
+            ) : (
+              <div className="space-y-3">
+                {missingTrainings.map((training) => (
+                  <div key={training.id} className="rounded-lg border border-slate-200 p-3">
+                    <AdminWrapText className="text-sm font-medium text-slate-900">
+                      {training.title}
+                    </AdminWrapText>
+                    <p className="mb-2 text-xs text-slate-500">
+                      {training.table_name === 'technical_trainings'
+                        ? 'Technical Training'
+                        : 'Non-Technical Training'}
                     </p>
+                    <div className="flex flex-col gap-2 md:flex-row">
+                      <select
+                        value={selectedBlobByTraining[training.id] || ''}
+                        onChange={(event) =>
+                          setSelectedBlobByTraining((prev) => ({
+                            ...prev,
+                            [training.id]: event.target.value,
+                          }))
+                        }
+                        className={adminFieldClass}
+                      >
+                        <option value="">Select unlinked brochure blob...</option>
+                        {unlinkedBlobs.map((blob) => (
+                          <option key={blob.url} value={blob.url}>
+                            {blob.pathname}
+                          </option>
+                        ))}
+                      </select>
+                      <AdminActionButton
+                        tone="primary"
+                        onClick={() => linkBrochure(training)}
+                        disabled={busy}
+                      >
+                        Link Brochure
+                      </AdminActionButton>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteUnlinkedBlob(blob.url)}
-                    disabled={busy}
-                    className="rounded-lg border border-red-500 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                ))}
+              </div>
+            )}
+          </AdminPanel>
+
+          <AdminPanel
+            title="Duplicate Blob Cleanup"
+            footer={
+              <AdminPrimaryButton type="button" onClick={cleanupDuplicates} disabled={busy}>
+                Remove Duplicate Unlinked Blobs
+              </AdminPrimaryButton>
+            }
+          >
+            <p className="text-sm text-slate-600">
+              Duplicate groups: <span className="font-medium">{duplicateGroups.length}</span> | Estimated
+              deletion candidates: <span className="font-medium">{duplicateDeletionCandidates}</span>
+            </p>
+          </AdminPanel>
+
+          <AdminPanel title={`Unlinked Brochure Blobs (${unlinkedBlobs.length})`}>
+            {unlinkedBlobs.length === 0 ? (
+              <p className="text-sm text-slate-500">No unlinked brochure blobs found.</p>
+            ) : (
+              <div className="space-y-2">
+                {unlinkedBlobs.map((blob) => (
+                  <div
+                    key={blob.url}
+                    className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 md:flex-row md:items-center md:justify-between"
                   >
-                    Delete Unlinked Blob
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">{blob.pathname}</p>
+                      <p className="text-xs text-slate-500">{(blob.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                    <AdminActionButton
+                      tone="danger"
+                      onClick={() => deleteUnlinkedBlob(blob.url)}
+                      disabled={busy}
+                    >
+                      Delete Unlinked Blob
+                    </AdminActionButton>
+                  </div>
+                ))}
+              </div>
+            )}
+          </AdminPanel>
+
+          <AdminPanel
+            title="Global Purge"
+            description="Use this once to fully reset brochure data: remove all linked brochure metadata from trainings/events and delete all brochure blobs."
+            footer={
+              <AdminSecondaryButton
+                type="button"
+                onClick={purgeAllBrochures}
+                disabled={busy}
+                className="!border-rose-300 !text-rose-700 hover:!bg-rose-50"
+              >
+                Purge All Brochures (Supabase Links + Blob Files)
+              </AdminSecondaryButton>
+            }
+          >
+            <p className="text-sm text-slate-600">This action cannot be undone.</p>
+          </AdminPanel>
+        </div>
+      )}
+    </AdminPageShell>
+  );
+}
+
+export default function BrochureReconciliationPage() {
+  return (
+    <Suspense fallback={<AdminTablePageSkeleton />}>
+      <BrochureReconciliationContent />
+    </Suspense>
   );
 }

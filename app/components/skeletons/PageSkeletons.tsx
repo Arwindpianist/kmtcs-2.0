@@ -40,8 +40,8 @@ export function PublicListingPageSkeleton() {
 
 export function AdminTablePageSkeleton() {
   return (
-    <div className="mx-auto max-w-7xl p-4 lg:p-8">
-      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="w-full min-w-0">
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-2">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-5 w-96 max-w-full" />
@@ -71,8 +71,8 @@ export function AdminTablePageSkeleton() {
 
 export function AdminDashboardSkeleton() {
   return (
-    <div className="mx-auto max-w-7xl p-4 lg:p-8">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="w-full min-w-0">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-5 w-80 max-w-full" />

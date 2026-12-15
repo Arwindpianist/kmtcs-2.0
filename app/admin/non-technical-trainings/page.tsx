@@ -5,6 +5,16 @@ import { motion } from 'framer-motion';
 import TrainingCourseForm from '@/app/components/TrainingCourseForm';
 import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
+import BrochureMissingAlert from '@/app/components/admin/BrochureMissingAlert';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminWrapText,
+} from '@/app/components/admin/AdminUI';
 import { logger } from '@/app/lib/logger';
 
 interface TrainingCourse {
@@ -141,40 +151,32 @@ export default function NonTechnicalTrainingsAdmin() {
   }
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div>
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center mb-6 lg:mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">Non-Technical Trainings</h1>
-              <p className="text-gray-600">Manage management and soft skills development programs</p>
-            </div>
-            <button
-              onClick={() => setShowForm(true)}
-              className="mt-4 lg:mt-0 bg-green-600 text-white px-4 lg:px-6 py-2 lg:py-3 rounded-lg hover:bg-green-700 transition-colors font-medium text-sm lg:text-base"
-            >
-              Add New Course
-            </button>
-          </div>
-        </motion.div>
-      </div>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Non-Technical Trainings"
+        description="Manage management and soft skills development programs"
+        actions={
+          !showForm ? (
+            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New Course</AdminPrimaryButton>
+          ) : null
+        }
+      />
+
+      {!showForm ? (
+        <BrochureMissingAlert
+          trainingTable="non_technical_trainings"
+          className="mb-6"
+        />
+      ) : null}
 
       {showForm ? (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 lg:p-8 mb-6 lg:mb-8">
+        <AdminPanel title={editingCourse ? 'Edit Course' : 'Add New Course'}>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
           >
-            <h2 className="text-xl lg:text-2xl font-semibold mb-4 lg:mb-6">
-              {editingCourse ? 'Edit Course' : 'Add New Course'}
-            </h2>
             <TrainingCourseForm
             initialData={editingCourse ? { ...editingCourse, service_type: 'non_technical_training' } : { service_type: 'non_technical_training' }}
             onSubmit={handleSave}
@@ -184,7 +186,7 @@ export default function NonTechnicalTrainingsAdmin() {
             trainingTable="non_technical_trainings"
           />
           </motion.div>
-        </div>
+        </AdminPanel>
       ) : (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -202,9 +204,11 @@ export default function NonTechnicalTrainingsAdmin() {
               headerClassName: 'text-left',
               cellClassName: 'whitespace-normal break-words',
               render: (course: TrainingCourse) => (
-                <div className="space-y-1">
-                  <div className="font-semibold text-gray-900 leading-snug">{course.title}</div>
-                  <p className="text-sm text-gray-500 line-clamp-2 leading-relaxed">{course.description}</p>
+                <div className="min-w-0 space-y-1">
+                  <AdminWrapText className="font-semibold text-gray-900 leading-snug">{course.title}</AdminWrapText>
+                  <AdminWrapText lines={2} className="text-sm text-gray-500 leading-relaxed">
+                    {course.description}
+                  </AdminWrapText>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {course.target_audience && (
                       <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
@@ -246,24 +250,20 @@ export default function NonTechnicalTrainingsAdmin() {
               key: 'status',
               label: 'Status',
               sortable: true,
-              width: '10%',
+              width: '1%',
               headerClassName: 'text-left',
               cellClassName: 'whitespace-nowrap',
               render: (course: TrainingCourse) => (
-                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                  course.status 
-                    ? 'bg-green-100 text-green-800' 
-                    : 'bg-red-100 text-red-800'
-                }`}>
+                <AdminBadge tone={course.status ? 'emerald' : 'rose'}>
                   {course.status ? 'Active' : 'Inactive'}
-                </span>
+                </AdminBadge>
               )
             },
             {
               key: 'brochure_url',
               label: 'Brochure',
               sortable: false,
-              width: '10%',
+              width: '1%',
               headerClassName: 'text-left',
               cellClassName: 'whitespace-nowrap',
               render: (course: TrainingCourse) => (
@@ -335,31 +335,19 @@ export default function NonTechnicalTrainingsAdmin() {
           loading={loading}
           emptyMessage="No non-technical training courses found. Click 'Add New Course' to get started."
           actions={(course) => (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEdit(course);
-                }}
-                className="text-green-600 hover:text-green-800 px-3 py-1 rounded border border-green-600 hover:bg-green-50 transition-colors text-xs"
-              >
+            <>
+              <AdminActionButton tone="primary" onClick={() => handleEdit(course)}>
                 Edit
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(course.id || '');
-                }}
-                className="text-red-600 hover:text-red-800 px-3 py-1 rounded border border-red-600 hover:bg-red-50 transition-colors text-xs"
-              >
+              </AdminActionButton>
+              <AdminActionButton tone="danger" onClick={() => handleDelete(course.id || '')}>
                 Delete
-              </button>
-            </div>
+              </AdminActionButton>
+            </>
           )}
           onRowClick={(course) => handleEdit(course)}
         />
         </motion.div>
       )}
-    </div>
+    </AdminPageShell>
   );
 } 

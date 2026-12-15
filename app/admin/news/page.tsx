@@ -5,6 +5,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import DataTable from '@/app/components/admin/DataTable';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminMetricCard,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminWrapText,
+} from '@/app/components/admin/AdminUI';
 import { logger } from '@/app/lib/logger';
 import type { NewsContentBlock, NewsRecord } from '@/app/lib/db/newsRepository';
 
@@ -422,33 +432,24 @@ export default function NewsManagement() {
   const inactiveCount = newsItems.length - activeCount;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl lg:text-2xl font-bold text-gray-900">Manage News</h1>
-          <p className="text-sm text-gray-600">Publish structured company updates</p>
-        </div>
-        <button
-          onClick={showForm && !editingNews ? () => resetForm(false) : openCreateForm}
-          className="bg-yellow-600 text-white px-4 py-2 rounded-lg hover:bg-yellow-700 transition-colors font-medium text-sm"
-        >
-          {showForm && !editingNews ? 'Close Form' : 'Add News Post'}
-        </button>
-      </div>
+    <AdminPageShell>
+      <div className="space-y-4">
+      <AdminPageHeader
+        title="Manage News"
+        description="Publish structured company updates"
+        actions={
+          <AdminPrimaryButton
+            onClick={showForm && !editingNews ? () => resetForm(false) : openCreateForm}
+          >
+            {showForm && !editingNews ? 'Close Form' : 'Add News Post'}
+          </AdminPrimaryButton>
+        }
+      />
 
-      <div className="grid grid-cols-3 gap-2">
-        <div className="bg-white border border-gray-200 rounded-lg px-3 py-2">
-          <p className="text-xs text-gray-500">Total</p>
-          <p className="text-lg font-semibold text-gray-900 leading-tight">{newsItems.length}</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-lg px-3 py-2">
-          <p className="text-xs text-gray-500">Published</p>
-          <p className="text-lg font-semibold text-green-700 leading-tight">{activeCount}</p>
-        </div>
-        <div className="bg-white border border-gray-200 rounded-lg px-3 py-2">
-          <p className="text-xs text-gray-500">Inactive</p>
-          <p className="text-lg font-semibold text-gray-700 leading-tight">{inactiveCount}</p>
-        </div>
+      <div className="grid grid-cols-3 gap-3">
+        <AdminMetricCard label="Total" value={newsItems.length} tone="slate" />
+        <AdminMetricCard label="Published" value={activeCount} tone="emerald" hint="Live on site" />
+        <AdminMetricCard label="Inactive" value={inactiveCount} tone="slate" hint="Draft or hidden" />
       </div>
 
       {error && (
@@ -471,13 +472,13 @@ export default function NewsManagement() {
                 <h2 className="text-base font-semibold text-gray-900">
                   {editingNews ? 'Edit News Post' : 'Create News Post'}
                 </h2>
-                <button
+                <AdminSecondaryButton
                   type="button"
                   onClick={() => resetForm(false)}
-                  className="text-xs text-gray-500 hover:text-gray-800"
+                  className="!px-3 !py-1.5 text-xs"
                 >
                   Cancel
-                </button>
+                </AdminSecondaryButton>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-3">
@@ -718,20 +719,12 @@ export default function NewsManagement() {
                 </div>
 
                 <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => resetForm(false)}
-                    className="px-3 py-1.5 text-sm border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 font-medium"
-                  >
+                  <AdminSecondaryButton type="button" onClick={() => resetForm(false)} className="!px-3 !py-1.5 text-sm">
                     Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-3 py-1.5 text-sm bg-yellow-600 text-white rounded-md hover:bg-yellow-700 disabled:opacity-50 font-medium"
-                  >
+                  </AdminSecondaryButton>
+                  <AdminPrimaryButton type="submit" disabled={saving} className="!px-3 !py-1.5 text-sm">
                     {saving ? 'Saving...' : editingNews ? 'Update News' : 'Publish News'}
-                  </button>
+                  </AdminPrimaryButton>
                 </div>
               </form>
             </div>
@@ -745,12 +738,7 @@ export default function NewsManagement() {
           <p className="text-sm text-gray-600 mb-4 max-w-md mx-auto">
             Create your first news update with a short summary, cover image, and structured sections.
           </p>
-          <button
-            onClick={openCreateForm}
-            className="bg-yellow-600 text-white px-5 py-2 rounded-lg hover:bg-yellow-700 transition-colors font-medium text-sm"
-          >
-            Add Your First News Post
-          </button>
+          <AdminPrimaryButton onClick={openCreateForm}>Add Your First News Post</AdminPrimaryButton>
         </div>
       ) : (
         <DataTable
@@ -772,8 +760,10 @@ export default function NewsManagement() {
                     <div className="h-9 w-12 rounded bg-gray-100 border border-gray-200 flex-shrink-0" />
                   )}
                   <div className="min-w-0">
-                    <div className="font-medium text-gray-900 text-sm truncate">{item.title}</div>
-                    <div className="text-xs text-gray-400 line-clamp-1 max-w-md">{item.summary}</div>
+                    <AdminWrapText className="text-sm font-medium text-gray-900">{item.title}</AdminWrapText>
+                    <AdminWrapText lines={2} className="max-w-md text-xs text-gray-500">
+                      {item.summary}
+                    </AdminWrapText>
                   </div>
                 </div>
               ),
@@ -798,14 +788,12 @@ export default function NewsManagement() {
               key: 'status',
               label: 'Status',
               sortable: true,
+              width: '1%',
+              cellClassName: 'whitespace-nowrap',
               render: (item: NewsRecord) => (
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    item.status ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                  }`}
-                >
+                <AdminBadge tone={item.status ? 'emerald' : 'rose'}>
                   {item.status ? 'Published' : 'Inactive'}
-                </span>
+                </AdminBadge>
               ),
             },
           ]}
@@ -826,30 +814,19 @@ export default function NewsManagement() {
           loading={loading}
           emptyMessage="No news posts found."
           actions={(item) => (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEdit(item);
-                }}
-                className="text-yellow-600 hover:text-yellow-800 px-2.5 py-1 rounded border border-yellow-600 hover:bg-yellow-50 transition-colors text-xs"
-              >
+            <>
+              <AdminActionButton tone="primary" onClick={() => handleEdit(item)}>
                 Edit
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(item.id);
-                }}
-                className="text-red-600 hover:text-red-800 px-2.5 py-1 rounded border border-red-600 hover:bg-red-50 transition-colors text-xs"
-              >
+              </AdminActionButton>
+              <AdminActionButton tone="danger" onClick={() => handleDelete(item.id)}>
                 Delete
-              </button>
-            </div>
+              </AdminActionButton>
+            </>
           )}
           onRowClick={(item) => handleEdit(item)}
         />
       )}
-    </div>
+      </div>
+    </AdminPageShell>
   );
 }

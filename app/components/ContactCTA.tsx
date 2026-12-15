@@ -7,30 +7,39 @@ import { Button } from '@/app/components/ui/button'
 
 const ContactCTA = () => {
   return (
-    <section className="py-20 bg-gradient-to-r from-blue-600 to-indigo-600">
+    <section className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 py-16 md:py-20">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.14),transparent_45%)]" />
       <motion.div
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true, amount: 0.5 }}
-        transition={{ duration: 0.7 }}
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.5 }}
+        className="container relative z-10 mx-auto px-4 text-center"
       >
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-4xl md:text-5xl font-bold text-white mb-6 leading-tight">
-            Ready to Transform Your Business?
-          </h2>
-          <p className="text-blue-50 text-lg md:text-xl max-w-3xl mx-auto mb-10 leading-relaxed">
-            Contact us today to learn how KMTCS can help you achieve significant and lasting improvements in your organization's operational performance.
-          </p>
-        <Button 
-          asChild 
-          variant="secondary"
-          size="lg"
-          className="bg-white text-primary hover:bg-gray-50 shadow-2xl text-lg px-10 py-6"
-        >
-          <Link href="/contact">
-            Get in Touch <FiArrowRight className="ml-3 w-5 h-5" />
-          </Link>
-        </Button>
+        <h2 className="mb-4 text-3xl font-bold tracking-tight text-white md:text-4xl">
+          Ready to get started?
+        </h2>
+        <p className="mx-auto mb-8 max-w-xl text-base text-blue-50/90 md:text-lg">
+          Tell us what your team needs — we&apos;ll recommend the right training or consulting path.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Button
+            asChild
+            size="lg"
+            className="rounded-xl bg-white px-8 text-base text-blue-700 shadow-xl hover:bg-blue-50"
+          >
+            <Link href="/contact">
+              Contact us <FiArrowRight className="ml-2 size-4" />
+            </Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="rounded-xl border-white/40 bg-transparent px-8 text-base text-white hover:bg-white/10 hover:text-white"
+          >
+            <Link href="/services">Browse services</Link>
+          </Button>
         </div>
       </motion.div>
     </section>
@@ -38,4 +47,3 @@ const ContactCTA = () => {
 }
 
 export default ContactCTA
-

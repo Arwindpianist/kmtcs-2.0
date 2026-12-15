@@ -1,25 +1,56 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { logger } from '@/app/lib/logger';
-import { 
-  AcademicCapIcon, 
-  UserGroupIcon, 
-  BriefcaseIcon, 
-  EnvelopeIcon, 
-  UsersIcon,
-  CalendarDaysIcon,
-  CreditCardIcon,
-  PlusIcon,
-  ArrowRightIcon,
+import {
   ArrowPathIcon,
-  CheckCircleIcon,
-  XCircleIcon
+  BriefcaseIcon,
+  CalendarDaysIcon,
+  ChevronDownIcon,
+  CreditCardIcon,
+  DocumentTextIcon,
+  EnvelopeIcon,
+  NewspaperIcon,
+  PlusIcon,
+  UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/app/components/ui/card';
-import { Button } from '@/app/components/ui/button';
+import {
+  AdminBadge,
+  AdminCallout,
+  AdminHoverLink,
+  AdminMetricCard,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminStagger,
+  AdminStaggerItem,
+  AdminWrapText,
+} from '@/app/components/admin/AdminUI';
+import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
 import { AdminDashboardSkeleton } from '@/app/components/skeletons/PageSkeletons';
+
+interface UpcomingEvent {
+  id: string;
+  title: string;
+  start_time: string;
+  end_time: string;
+  location: string | null;
+  status: boolean;
+}
+
+interface RecentContact {
+  id: string;
+  name: string;
+  email: string;
+  company: string | null;
+  status: string;
+  created_at: string;
+  submission_type: string | null;
+}
 
 interface DashboardStats {
   technicalTrainings: number;
@@ -33,486 +64,545 @@ interface DashboardStats {
   calendarEvents: number;
   calendarEventsActive: number;
   calendarEventsUpcoming: number;
-  upcomingEvents: Array<{
-    id: string;
-    title: string;
-    start_time: string;
-    end_time: string;
-    location: string | null;
-    status: boolean;
-  }>;
-  lastUpdated: Date | null;
+  upcomingEvents: UpcomingEvent[];
+  recentContacts: RecentContact[];
+  referralPartners: number;
+  referralPartnersPending: number;
+  paymentLinks: number;
+  paymentLinksActive: number;
+  consultants: number;
+  consultantsActive: number;
+  newsPosts: number;
+  newsPublished: number;
+  missingBrochures: number;
+  missingBrochuresTechnical: number;
+  missingBrochuresNonTechnical: number;
+}
+
+const emptyStats: DashboardStats = {
+  technicalTrainings: 0,
+  technicalTrainingsActive: 0,
+  nonTechnicalTrainings: 0,
+  nonTechnicalTrainingsActive: 0,
+  consultingServices: 0,
+  consultingServicesActive: 0,
+  contacts: 0,
+  contactsNew: 0,
+  calendarEvents: 0,
+  calendarEventsActive: 0,
+  calendarEventsUpcoming: 0,
+  upcomingEvents: [],
+  recentContacts: [],
+  referralPartners: 0,
+  referralPartnersPending: 0,
+  paymentLinks: 0,
+  paymentLinksActive: 0,
+  consultants: 0,
+  consultantsActive: 0,
+  newsPosts: 0,
+  newsPublished: 0,
+  missingBrochures: 0,
+  missingBrochuresTechnical: 0,
+  missingBrochuresNonTechnical: 0,
+};
+
+const quickActionTones = {
+  indigo: {
+    card: 'border-indigo-200/80 bg-indigo-50/70 text-indigo-900 hover:border-indigo-300 hover:bg-indigo-100/80',
+    icon: 'bg-indigo-600 text-white',
+  },
+  sky: {
+    card: 'border-sky-200/80 bg-sky-50/70 text-sky-900 hover:border-sky-300 hover:bg-sky-100/80',
+    icon: 'bg-sky-600 text-white',
+  },
+  emerald: {
+    card: 'border-emerald-200/80 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300 hover:bg-emerald-100/80',
+    icon: 'bg-emerald-600 text-white',
+  },
+  amber: {
+    card: 'border-amber-200/80 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80',
+    icon: 'bg-amber-600 text-white',
+  },
+  rose: {
+    card: 'border-rose-200/80 bg-rose-50/70 text-rose-900 hover:border-rose-300 hover:bg-rose-100/80',
+    icon: 'bg-rose-600 text-white',
+  },
+  violet: {
+    card: 'border-violet-200/80 bg-violet-50/70 text-violet-900 hover:border-violet-300 hover:bg-violet-100/80',
+    icon: 'bg-violet-600 text-white',
+  },
+  orange: {
+    card: 'border-orange-200/80 bg-orange-50/70 text-orange-900 hover:border-orange-300 hover:bg-orange-100/80',
+    icon: 'bg-orange-600 text-white',
+  },
+  teal: {
+    card: 'border-teal-200/80 bg-teal-50/70 text-teal-900 hover:border-teal-300 hover:bg-teal-100/80',
+    icon: 'bg-teal-600 text-white',
+  },
+  fuchsia: {
+    card: 'border-fuchsia-200/80 bg-fuchsia-50/70 text-fuchsia-900 hover:border-fuchsia-300 hover:bg-fuchsia-100/80',
+    icon: 'bg-fuchsia-600 text-white',
+  },
+  slate: {
+    card: 'border-slate-200/80 bg-slate-50/70 text-slate-800 hover:border-slate-300 hover:bg-slate-100/80',
+    icon: 'bg-slate-700 text-white',
+  },
+} as const;
+
+type QuickActionTone = keyof typeof quickActionTones;
+
+const quickActions: Array<{
+  href: string;
+  label: string;
+  icon: typeof PlusIcon;
+  tone: QuickActionTone;
+}> = [
+  { href: '/admin/technical-trainings', label: 'Add technical training', icon: PlusIcon, tone: 'indigo' },
+  { href: '/admin/non-technical-trainings', label: 'Add non-technical training', icon: PlusIcon, tone: 'sky' },
+  { href: '/admin/calendar', label: 'Schedule event', icon: CalendarDaysIcon, tone: 'emerald' },
+  { href: '/admin/brochure-reconciliation?tab=tools', label: 'Upload brochures', icon: DocumentTextIcon, tone: 'amber' },
+  { href: '/admin/payment-links', label: 'Create payment link', icon: CreditCardIcon, tone: 'teal' },
+  { href: '/admin/contacts', label: 'Review contacts', icon: EnvelopeIcon, tone: 'rose' },
+  { href: '/admin/referrals', label: 'Review referrals', icon: UserGroupIcon, tone: 'violet' },
+  { href: '/admin/news', label: 'Publish news', icon: NewspaperIcon, tone: 'orange' },
+  { href: '/admin/services', label: 'Add service', icon: BriefcaseIcon, tone: 'fuchsia' },
+  { href: '/admin/consultants', label: 'Add consultant', icon: UserGroupIcon, tone: 'slate' },
+];
+
+function formatDateTime(value: string) {
+  return new Date(value).toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function contactStatusTone(status: string): 'emerald' | 'amber' | 'sky' | 'slate' {
+  if (status === 'new') return 'emerald';
+  if (status === 'in_progress') return 'amber';
+  if (status === 'completed') return 'sky';
+  return 'slate';
 }
 
 export default function AdminDashboard() {
-  const [stats, setStats] = useState<DashboardStats>({
-    technicalTrainings: 0,
-    technicalTrainingsActive: 0,
-    nonTechnicalTrainings: 0,
-    nonTechnicalTrainingsActive: 0,
-    consultingServices: 0,
-    consultingServicesActive: 0,
-    contacts: 0,
-    contactsNew: 0,
-    calendarEvents: 0,
-    calendarEventsActive: 0,
-    calendarEventsUpcoming: 0,
-    upcomingEvents: [],
-    lastUpdated: null
-  });
+  const [stats, setStats] = useState<DashboardStats>(emptyStats);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadDashboardStats();
-  }, []);
-
-  const loadDashboardStats = async (isRefresh = false) => {
+  const loadDashboard = async (isRefresh = false) => {
     try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+
       const response = await fetch('/api/admin/dashboard-stats');
       const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || 'Failed to load dashboard stats');
-      }
+      if (!response.ok) throw new Error(payload.error || 'Failed to load dashboard stats');
 
       setStats({
-        ...(payload.data as Omit<DashboardStats, 'lastUpdated'>),
-        lastUpdated: new Date(),
+        ...emptyStats,
+        ...(payload.data as Partial<DashboardStats>),
+        upcomingEvents: payload.data?.upcomingEvents || [],
+        recentContacts: payload.data?.recentContacts || [],
       });
-
     } catch (error) {
       logger.error('Error loading dashboard stats:', error);
-      // Set default stats on error
-      setStats({
-        technicalTrainings: 0,
-        technicalTrainingsActive: 0,
-        nonTechnicalTrainings: 0,
-        nonTechnicalTrainingsActive: 0,
-        consultingServices: 0,
-        consultingServicesActive: 0,
-        contacts: 0,
-        contactsNew: 0,
-        calendarEvents: 0,
-        calendarEventsActive: 0,
-        calendarEventsUpcoming: 0,
-        upcomingEvents: [],
-        lastUpdated: null
-      });
+      setStats(emptyStats);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   };
 
-  if (loading) {
-    return <AdminDashboardSkeleton />;
-  }
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  if (loading) return <AdminDashboardSkeleton />;
+
+  const totalTrainings = stats.technicalTrainings + stats.nonTechnicalTrainings;
+  const activeTrainings = stats.technicalTrainingsActive + stats.nonTechnicalTrainingsActive;
+  const attentionItems = [
+    stats.contactsNew > 0
+      ? { label: `${stats.contactsNew} new contacts`, href: '/admin/contacts' }
+      : null,
+    stats.missingBrochures > 0
+      ? {
+          label: `${stats.missingBrochures} missing brochures`,
+          href: '/admin/brochure-reconciliation?tab=alerts',
+        }
+      : null,
+    stats.referralPartnersPending > 0
+      ? {
+          label: `${stats.referralPartnersPending} pending referrals`,
+          href: '/admin/referrals',
+        }
+      : null,
+  ].filter(Boolean) as Array<{ label: string; href: string }>;
+
+  const primaryMetrics = [
+    {
+      href: '/admin/brochure-reconciliation?tab=alerts',
+      label: 'No brochure',
+      value: stats.missingBrochures,
+      hint: `${stats.missingBrochuresTechnical} tech · ${stats.missingBrochuresNonTechnical} non-tech`,
+      tone: (stats.missingBrochures > 0 ? 'rose' : 'slate') as 'rose' | 'slate',
+    },
+    {
+      href: '/admin/contacts',
+      label: 'Contacts',
+      value: stats.contacts,
+      hint: stats.contactsNew > 0 ? `${stats.contactsNew} new` : 'all reviewed',
+      tone: (stats.contactsNew > 0 ? 'rose' : 'slate') as 'rose' | 'slate',
+    },
+    {
+      href: '/admin/calendar',
+      label: 'Upcoming',
+      value: stats.calendarEventsUpcoming,
+      hint: `${stats.calendarEvents} events`,
+      tone: 'emerald' as const,
+    },
+    {
+      href: '/admin/technical-trainings',
+      label: 'Trainings',
+      value: totalTrainings,
+      hint: `${activeTrainings} active`,
+      tone: 'indigo' as const,
+    },
+  ];
+
+  const moreMetrics = [
+    {
+      href: '/admin/technical-trainings',
+      label: 'Technical',
+      value: stats.technicalTrainings,
+      hint: `${stats.technicalTrainingsActive} active`,
+    },
+    {
+      href: '/admin/non-technical-trainings',
+      label: 'Non-technical',
+      value: stats.nonTechnicalTrainings,
+      hint: `${stats.nonTechnicalTrainingsActive} active`,
+    },
+    {
+      href: '/admin/payment-links',
+      label: 'Payments',
+      value: stats.paymentLinks,
+      hint: `${stats.paymentLinksActive} active`,
+    },
+    {
+      href: '/admin/referrals',
+      label: 'Partners',
+      value: stats.referralPartners,
+      hint:
+        stats.referralPartnersPending > 0
+          ? `${stats.referralPartnersPending} pending`
+          : 'none pending',
+    },
+    {
+      href: '/admin/services',
+      label: 'Services',
+      value: stats.consultingServices,
+      hint: `${stats.consultingServicesActive} active`,
+    },
+    {
+      href: '/admin/consultants',
+      label: 'Consultants',
+      value: stats.consultants,
+      hint: `${stats.consultantsActive} active`,
+    },
+    {
+      href: '/admin/news',
+      label: 'News',
+      value: stats.newsPosts,
+      hint: `${stats.newsPublished} published`,
+    },
+  ];
+
+  const catalogRows = [
+    {
+      label: 'Technical trainings',
+      total: stats.technicalTrainings,
+      active: stats.technicalTrainingsActive,
+      href: '/admin/technical-trainings',
+    },
+    {
+      label: 'Non-technical trainings',
+      total: stats.nonTechnicalTrainings,
+      active: stats.nonTechnicalTrainingsActive,
+      href: '/admin/non-technical-trainings',
+    },
+    {
+      label: 'Consulting services',
+      total: stats.consultingServices,
+      active: stats.consultingServicesActive,
+      href: '/admin/services',
+    },
+    {
+      label: 'Consultants',
+      total: stats.consultants,
+      active: stats.consultantsActive,
+      href: '/admin/consultants',
+    },
+    {
+      label: 'News',
+      total: stats.newsPosts,
+      active: stats.newsPublished,
+      href: '/admin/news',
+    },
+    {
+      label: 'Calendar events',
+      total: stats.calendarEvents,
+      active: stats.calendarEventsActive,
+      href: '/admin/calendar',
+    },
+  ];
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div>
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 lg:mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-foreground mb-2">Dashboard Overview</h1>
-              <p className="text-muted-foreground">Monitor and manage your KMTCS services and content</p>
-              {stats.lastUpdated && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  Last updated: {stats.lastUpdated.toLocaleTimeString('en-GB')}
-                </p>
-              )}
-            </div>
-            <Button
-              onClick={() => loadDashboardStats(true)}
-              disabled={refreshing}
-              variant="outline"
-              className="mt-4 sm:mt-0"
-            >
-              <ArrowPathIcon className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Dashboard"
+        actions={
+          <AdminSecondaryButton onClick={() => loadDashboard(true)} disabled={refreshing}>
+            <ArrowPathIcon className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </AdminSecondaryButton>
+        }
+      />
+
+      {attentionItems.length > 0 ? (
+        <AdminCallout tone="amber">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="font-medium">Needs attention</span>
+            {attentionItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-md text-sm font-medium text-amber-900 underline decoration-amber-300/80 underline-offset-2 transition-colors hover:text-amber-700 hover:decoration-amber-500"
+              >
+                {item.label}
+              </Link>
+            ))}
           </div>
-        </motion.div>
+        </AdminCallout>
+      ) : null}
+
+      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-stretch">
+        <AdminStagger className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4" delay={0.05}>
+          {primaryMetrics.map((card) => (
+            <AdminStaggerItem key={card.href + card.label}>
+              <AdminHoverLink href={card.href}>
+                <AdminMetricCard
+                  label={card.label}
+                  value={card.value}
+                  hint={card.hint}
+                  tone={card.tone}
+                />
+              </AdminHoverLink>
+            </AdminStaggerItem>
+          ))}
+        </AdminStagger>
+
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex min-h-[5.5rem] shrink-0 items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-4 py-3 text-sm font-medium text-slate-700 shadow-sm shadow-slate-900/[0.03] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md active:scale-[0.98] lg:w-36"
+            >
+              More
+              <ChevronDownIcon className="size-4 text-slate-500" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 rounded-2xl border-slate-200 p-2 shadow-lg">
+            <p className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              More metrics
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {moreMetrics.map((item) => (
+                <Link
+                  key={item.href + item.label}
+                  href={item.href}
+                  className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900">{item.label}</p>
+                    <p className="text-xs text-slate-500">{item.hint}</p>
+                  </div>
+                  <span className="shrink-0 text-lg font-semibold tabular-nums text-slate-900">
+                    {item.value}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
 
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 lg:gap-8 mb-8 lg:mb-12 items-stretch">
-        {/* Technical Trainings */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
+      <div className="mb-6 grid grid-cols-1 items-stretch gap-6 xl:grid-cols-3">
+        <AdminPanel
+          className="mb-0 h-full min-h-[22rem]"
+          title="Catalog snapshot"
+          footer={
+            <span className="w-full text-left text-xs text-slate-500">
+              {activeTrainings}/{totalTrainings} trainings active · {stats.consultantsActive}/
+              {stats.consultants} consultants · {stats.newsPublished}/{stats.newsPosts} news live
+            </span>
+          }
         >
-          <Card className="h-full border-2 transition-shadow hover:shadow-md flex flex-col">
-          <CardHeader>
-            <div className="flex items-center justify-between mb-2">
-              <div className="p-3 lg:p-4 bg-blue-100 rounded-xl">
-                <AcademicCapIcon className="w-6 h-6 lg:w-7 lg:h-7 text-blue-600" />
-              </div>
-              <div className="text-right">
-                <p className="text-2xl lg:text-3xl font-bold text-foreground">{stats.technicalTrainings}</p>
-                <p className="text-xs lg:text-sm text-muted-foreground">Total</p>
-                <div className="flex items-center justify-end gap-2 mt-1">
-                  <CheckCircleIcon className="w-4 h-4 text-green-600" />
-                  <span className="text-xs text-muted-foreground break-words">{stats.technicalTrainingsActive} active</span>
-                </div>
-              </div>
-            </div>
-            <CardTitle className="text-lg lg:text-xl mb-2">Technical Trainings</CardTitle>
-            <CardDescription className="text-sm lg:text-base leading-relaxed break-words">
-              Engineering and technical skill development programs
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="mt-auto">
-            <a
-              href="/admin/technical-trainings"
-              className="inline-flex items-center text-xs lg:text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-            >
-              Manage Trainings
-              <ArrowRightIcon className="ml-2 w-3 h-3 lg:w-4 lg:h-4" />
-            </a>
-          </CardContent>
-        </Card>
-        </motion.div>
-
-        {/* Non-Technical Trainings */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
-          <Card className="h-full border-2 transition-shadow hover:shadow-md flex flex-col">
-          <CardHeader>
-            <div className="flex items-center justify-between mb-2">
-              <div className="p-3 lg:p-4 bg-green-100 rounded-xl">
-                <AcademicCapIcon className="w-6 h-6 lg:w-7 lg:h-7 text-green-600" />
-              </div>
-              <div className="text-right">
-                <p className="text-2xl lg:text-3xl font-bold text-foreground">{stats.nonTechnicalTrainings}</p>
-                <p className="text-xs lg:text-sm text-muted-foreground">Total</p>
-                <div className="flex items-center justify-end gap-2 mt-1">
-                  <CheckCircleIcon className="w-4 h-4 text-green-600" />
-                  <span className="text-xs text-muted-foreground break-words">{stats.nonTechnicalTrainingsActive} active</span>
-                </div>
-              </div>
-            </div>
-            <CardTitle className="text-lg lg:text-xl mb-2">Non-Technical Trainings</CardTitle>
-            <CardDescription className="text-sm lg:text-base leading-relaxed break-words">
-              Management and soft skills development programs
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="mt-auto">
-            <a
-              href="/admin/non-technical-trainings"
-              className="inline-flex items-center text-xs lg:text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-            >
-              Manage Trainings
-              <ArrowRightIcon className="ml-2 w-3 h-3 lg:w-4 lg:h-4" />
-            </a>
-          </CardContent>
-        </Card>
-        </motion.div>
-
-        {/* Consulting Services */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-        >
-          <Card className="h-full border-2 transition-shadow hover:shadow-md flex flex-col">
-          <CardHeader>
-            <div className="flex items-center justify-between mb-2">
-              <div className="p-3 lg:p-4 bg-purple-100 rounded-xl">
-                <BriefcaseIcon className="w-6 h-6 lg:w-7 lg:h-7 text-purple-600" />
-              </div>
-              <div className="text-right">
-                <p className="text-2xl lg:text-3xl font-bold text-foreground">{stats.consultingServices}</p>
-                <p className="text-xs lg:text-sm text-muted-foreground">Total</p>
-                <div className="flex items-center justify-end gap-2 mt-1">
-                  <CheckCircleIcon className="w-4 h-4 text-green-600" />
-                  <span className="text-xs text-muted-foreground break-words">{stats.consultingServicesActive} active</span>
-                </div>
-              </div>
-            </div>
-            <CardTitle className="text-lg lg:text-xl mb-2">Consulting Services</CardTitle>
-            <CardDescription className="text-sm lg:text-base leading-relaxed break-words">
-              Professional consulting and advisory services
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="mt-auto">
-            <a
-              href="/admin/services"
-              className="inline-flex items-center text-xs lg:text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-            >
-              Manage Services
-              <ArrowRightIcon className="ml-2 w-3 h-3 lg:w-4 lg:h-4" />
-            </a>
-          </CardContent>
-        </Card>
-        </motion.div>
-
-        {/* Contact Messages */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-        >
-          <Card className="h-full border-2 transition-shadow hover:shadow-md flex flex-col">
-          <CardHeader>
-            <div className="flex items-center justify-between mb-2">
-              <div className="p-3 lg:p-4 bg-red-100 rounded-xl">
-                <EnvelopeIcon className="w-6 h-6 lg:w-7 lg:h-7 text-red-600" />
-              </div>
-              <div className="text-right">
-                <p className="text-2xl lg:text-3xl font-bold text-foreground">{stats.contacts}</p>
-                <p className="text-xs lg:text-sm text-muted-foreground">Total</p>
-                {stats.contactsNew > 0 && (
-                  <div className="flex items-center justify-end gap-2 mt-1">
-                    <span className="px-2 py-0.5 bg-red-500 text-white text-xs font-semibold rounded-full break-words">
-                      {stats.contactsNew} new
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <CardTitle className="text-lg lg:text-xl mb-2">Contact Messages</CardTitle>
-            <CardDescription className="text-sm lg:text-base leading-relaxed break-words">
-              Inquiries and contact form submissions
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="mt-auto">
-            <a
-              href="/admin/contacts"
-              className="inline-flex items-center text-xs lg:text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-            >
-              View Messages
-              <ArrowRightIcon className="ml-2 w-3 h-3 lg:w-4 lg:h-4" />
-            </a>
-          </CardContent>
-        </Card>
-        </motion.div>
-
-        {/* Calendar Events */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.5 }}
-        >
-          <Card className="h-full border-2 transition-shadow hover:shadow-md flex flex-col">
-            <CardHeader>
-              <div className="flex items-center justify-between mb-2">
-                <div className="p-3 lg:p-4 bg-indigo-100 rounded-xl">
-                  <CalendarDaysIcon className="w-6 h-6 lg:w-7 lg:h-7 text-indigo-600" />
-                </div>
-                <div className="text-right">
-                  <p className="text-2xl lg:text-3xl font-bold text-foreground">{stats.calendarEvents}</p>
-                  <p className="text-xs lg:text-sm text-muted-foreground">Total</p>
-                  <div className="flex items-center justify-end gap-2 mt-1">
-                    <CheckCircleIcon className="w-4 h-4 text-green-600" />
-                    <span className="text-xs text-muted-foreground break-words">{stats.calendarEventsUpcoming} upcoming</span>
-                  </div>
-                </div>
-              </div>
-              <CardTitle className="text-lg lg:text-xl mb-2">Calendar Events</CardTitle>
-              <CardDescription className="text-sm lg:text-base leading-relaxed break-words">
-                Published sessions linked to your training catalog
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="mt-auto">
-              <a
-                href="/admin/calendar"
-                className="inline-flex items-center text-xs lg:text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-              >
-                Manage Calendar
-                <ArrowRightIcon className="ml-2 w-3 h-3 lg:w-4 lg:h-4" />
-              </a>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      {/* Upcoming Calendar Timeline */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.55 }}
-      >
-        <Card className="mb-8 lg:mb-12 border-2">
-          <CardHeader>
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-              <CardTitle className="text-xl lg:text-2xl mb-2 lg:mb-0">Upcoming Events Timeline</CardTitle>
-              <a
-                href="/admin/calendar"
-                className="inline-flex items-center text-sm font-medium text-primary hover:text-primary/80"
-              >
-                Open Calendar Management
-                <ArrowRightIcon className="ml-2 w-4 h-4" />
-              </a>
-            </div>
-            <CardDescription>Next published training events at a glance</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6 lg:p-8 pt-0">
-            {stats.upcomingEvents.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-muted-foreground">
-                No upcoming active calendar events yet.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {stats.upcomingEvents.map((event) => (
-                  <div key={event.id} className="rounded-xl border border-gray-200 p-4 hover:bg-gray-50 transition-colors">
-                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-foreground">{event.title}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(event.start_time).toLocaleString('en-GB')}
-                          {event.location ? ` • ${event.location}` : ''}
-                        </p>
-                      </div>
-                      <a
-                        href="/admin/calendar"
-                        className="inline-flex items-center text-xs font-medium text-indigo-600 hover:text-indigo-700"
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="pb-2 pr-3 font-medium">Area</th>
+                  <th className="pb-2 pr-3 font-medium">Total</th>
+                  <th className="pb-2 pr-3 font-medium">Active</th>
+                  <th className="pb-2 font-medium">Inactive</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {catalogRows.map((row) => (
+                  <tr
+                    key={row.label}
+                    className="transition-colors duration-200 hover:bg-indigo-50/50"
+                  >
+                    <td className="py-2.5 pr-3">
+                      <Link
+                        href={row.href}
+                        className="font-medium text-slate-900 transition-colors hover:text-indigo-700"
                       >
-                        Manage
-                        <ArrowRightIcon className="ml-1 w-3 h-3" />
-                      </a>
-                    </div>
-                  </div>
+                        {row.label}
+                      </Link>
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-700">{row.total}</td>
+                    <td className="py-2.5 pr-3 text-emerald-700">{row.active}</td>
+                    <td className="py-2.5 text-slate-500">{Math.max(0, row.total - row.active)}</td>
+                  </tr>
                 ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </motion.div>
+              </tbody>
+            </table>
+          </div>
+        </AdminPanel>
 
-      {/* Quick Actions */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.65 }}
-      >
-        <Card className="mb-8 lg:mb-12 border-2">
-        <CardHeader>
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-            <CardTitle className="text-xl lg:text-2xl mb-2 lg:mb-0">Quick Actions</CardTitle>
-            <CardDescription>Common administrative tasks</CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6 lg:p-8 pt-0">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6 items-stretch">
-          <a
-            href="/admin/technical-trainings"
-            className="group flex h-full items-start p-4 lg:p-6 border border-gray-200 rounded-xl hover:bg-blue-50 hover:border-blue-200 transition-all gap-3"
-          >
-            <div className="p-2 lg:p-3 bg-blue-100 rounded-lg group-hover:bg-blue-200 transition-colors">
-              <PlusIcon className="w-5 h-5 lg:w-6 lg:h-6 text-blue-600" />
-            </div>
-            <span className="min-w-0 flex-1 whitespace-normal text-left text-sm lg:text-base leading-snug text-gray-700 font-medium">
-              Add Technical Training
-            </span>
-          </a>
-          <a
-            href="/admin/non-technical-trainings"
-            className="group flex h-full items-start p-4 lg:p-6 border border-gray-200 rounded-xl hover:bg-green-50 hover:border-green-200 transition-all gap-3"
-          >
-            <div className="p-2 lg:p-3 bg-green-100 rounded-lg group-hover:bg-green-200 transition-colors">
-              <PlusIcon className="w-5 h-5 lg:w-6 lg:h-6 text-green-600" />
-            </div>
-            <span className="min-w-0 flex-1 whitespace-normal text-left text-sm lg:text-base leading-snug text-gray-700 font-medium">
-              Add Non-Technical Training
-            </span>
-          </a>
-          <a
-            href="/admin/services"
-            className="group flex h-full items-start p-4 lg:p-6 border border-gray-200 rounded-xl hover:bg-purple-50 hover:border-purple-200 transition-all gap-3"
-          >
-            <div className="p-2 lg:p-3 bg-purple-100 rounded-lg group-hover:bg-purple-200 transition-colors">
-              <PlusIcon className="w-5 h-5 lg:w-6 lg:h-6 text-purple-600" />
-            </div>
-            <span className="min-w-0 flex-1 whitespace-normal text-left text-sm lg:text-base leading-snug text-gray-700 font-medium">
-              Add Consulting Service
-            </span>
-          </a>
-          <a
-            href="/admin/contacts"
-            className="group flex h-full items-start p-4 lg:p-6 border border-gray-200 rounded-xl hover:bg-red-50 hover:border-red-200 transition-all gap-3"
-          >
-            <div className="p-2 lg:p-3 bg-red-100 rounded-lg group-hover:bg-red-200 transition-colors">
-              <PlusIcon className="w-5 h-5 lg:w-6 lg:h-6 text-red-600" />
-            </div>
-            <span className="min-w-0 flex-1 whitespace-normal text-left text-sm lg:text-base leading-snug text-gray-700 font-medium">
-              View Contact Messages
-            </span>
-          </a>
-          <a
-            href="/admin/calendar"
-            className="group flex h-full items-start p-4 lg:p-6 border border-gray-200 rounded-xl hover:bg-indigo-50 hover:border-indigo-200 transition-all gap-3"
-          >
-            <div className="p-2 lg:p-3 bg-indigo-100 rounded-lg group-hover:bg-indigo-200 transition-colors">
-              <CalendarDaysIcon className="w-5 h-5 lg:w-6 lg:h-6 text-indigo-600" />
-            </div>
-            <span className="min-w-0 flex-1 whitespace-normal text-left text-sm lg:text-base leading-snug text-gray-700 font-medium">
-              Open Calendar Management
-            </span>
-          </a>
-          <a
-            href="/admin/payment-links"
-            className="group flex h-full items-start p-4 lg:p-6 border border-gray-200 rounded-xl hover:bg-sky-50 hover:border-sky-200 transition-all gap-3"
-          >
-            <div className="p-2 lg:p-3 bg-sky-100 rounded-lg group-hover:bg-sky-200 transition-colors">
-              <CreditCardIcon className="w-5 h-5 lg:w-6 lg:h-6 text-sky-600" />
-            </div>
-            <span className="min-w-0 flex-1 whitespace-normal text-left text-sm lg:text-base leading-snug text-gray-700 font-medium">
-              Manage Payment Links
-            </span>
-          </a>
-        </div>
-        </CardContent>
-      </Card>
-      </motion.div>
+        <AdminPanel
+          className="mb-0 h-full min-h-[22rem]"
+          title="Upcoming events"
+          footer={
+            <Link
+              href="/admin/calendar"
+              className="text-sm font-medium text-indigo-600 transition-colors hover:text-indigo-700"
+            >
+              Open calendar
+            </Link>
+          }
+        >
+          {stats.upcomingEvents.length === 0 ? (
+            <p className="text-sm text-slate-500">No upcoming events.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {stats.upcomingEvents.map((event) => (
+                <motion.li
+                  key={event.id}
+                  whileHover={{ x: 3 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  className="-mx-2 rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-slate-50"
+                >
+                  <AdminWrapText className="font-medium text-slate-900">{event.title}</AdminWrapText>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {formatDateTime(event.start_time)}
+                    {event.location ? ` · ${event.location}` : ''}
+                  </p>
+                </motion.li>
+              ))}
+            </ul>
+          )}
+        </AdminPanel>
 
-      {/* System Overview */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.75 }}
-      >
-        <Card className="border-2">
-        <CardHeader>
-          <CardTitle className="text-xl lg:text-2xl">System Overview</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 lg:p-8 pt-0">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-8">
-          <div className="text-center p-6 lg:p-8 bg-blue-50 rounded-xl">
-            <p className="text-3xl lg:text-4xl font-bold text-blue-600 mb-2 break-words">{stats.technicalTrainings + stats.nonTechnicalTrainings}</p>
-            <p className="text-sm lg:text-base text-muted-foreground font-medium break-words">Total Training Programs</p>
-          </div>
-          <div className="text-center p-6 lg:p-8 bg-purple-50 rounded-xl">
-            <p className="text-3xl lg:text-4xl font-bold text-purple-600 mb-2 break-words">{stats.consultingServices}</p>
-            <p className="text-sm lg:text-base text-muted-foreground font-medium break-words">Consulting Services</p>
-          </div>
-          <div className="text-center p-6 lg:p-8 bg-gray-50 rounded-xl">
-            <p className="text-3xl lg:text-4xl font-bold text-gray-600 mb-2 break-words">{stats.contacts}</p>
-            <p className="text-sm lg:text-base text-muted-foreground font-medium break-words">Pending Inquiries</p>
-          </div>
-          <div className="text-center p-6 lg:p-8 bg-indigo-50 rounded-xl">
-            <p className="text-3xl lg:text-4xl font-bold text-indigo-600 mb-2 break-words">{stats.calendarEventsUpcoming}</p>
-            <p className="text-sm lg:text-base text-muted-foreground font-medium break-words">Upcoming Calendar Events</p>
-          </div>
-        </div>
-        </CardContent>
-      </Card>
-      </motion.div>
-    </div>
+        <AdminPanel
+          className="mb-0 h-full min-h-[22rem]"
+          title="Recent contacts"
+          footer={
+            <Link
+              href="/admin/contacts"
+              className="text-sm font-medium text-indigo-600 transition-colors hover:text-indigo-700"
+            >
+              View all contacts
+            </Link>
+          }
+        >
+          {stats.recentContacts.length === 0 ? (
+            <p className="text-sm text-slate-500">No contact submissions yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {stats.recentContacts.map((contact) => (
+                <motion.li
+                  key={contact.id}
+                  whileHover={{ x: 3 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  className="-mx-2 flex items-start justify-between gap-3 rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-slate-50"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-900">{contact.name}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {contact.email}
+                      {contact.company ? ` · ${contact.company}` : ''}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400">{formatDate(contact.created_at)}</p>
+                  </div>
+                  <AdminBadge tone={contactStatusTone(contact.status)}>{contact.status}</AdminBadge>
+                </motion.li>
+              ))}
+            </ul>
+          )}
+        </AdminPanel>
+      </div>
+
+      <AdminPanel title="Quick actions">
+        <AdminStagger className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            const tone = quickActionTones[action.tone];
+            return (
+              <AdminStaggerItem key={action.href + action.label}>
+                <motion.div whileHover={{ y: -2, scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+                  <Link
+                    href={action.href}
+                    className={`inline-flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm font-medium shadow-sm backdrop-blur-sm transition-all duration-200 hover:shadow-md ${tone.card}`}
+                  >
+                    <span className={`flex size-7 items-center justify-center rounded-lg shadow-sm ${tone.icon}`}>
+                      <Icon className="size-4" />
+                    </span>
+                    {action.label}
+                  </Link>
+                </motion.div>
+              </AdminStaggerItem>
+            );
+          })}
+        </AdminStagger>
+
+        {stats.missingBrochures > 0 ? (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-2.5 shadow-sm backdrop-blur-sm"
+          >
+            <p className="text-sm text-amber-900">
+              {stats.missingBrochures} trainings still need brochure PDFs.
+            </p>
+            <AdminPrimaryButton href="/admin/brochure-reconciliation?tab=alerts">
+              Resolve alerts
+            </AdminPrimaryButton>
+          </motion.div>
+        ) : null}
+      </AdminPanel>
+    </AdminPageShell>
   );
-} 
+}

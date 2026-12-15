@@ -4,6 +4,16 @@ import { useEffect, useState } from 'react';
 import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  adminFieldClass,
+} from '@/app/components/admin/AdminUI';
 
 interface User {
   id: string;
@@ -142,24 +152,16 @@ export default function UsersManagement() {
   }
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div>
-        <div>
-          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center mb-6 lg:mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">Users Management</h1>
-              <p className="text-gray-600">Manage admin users and their permissions</p>
-            </div>
-            <button
-              onClick={() => setShowForm(true)}
-              className="mt-4 lg:mt-0 bg-indigo-600 text-white px-4 lg:px-6 py-2 lg:py-3 rounded-lg hover:bg-indigo-700 transition-colors font-medium text-sm lg:text-base"
-            >
-              Add New User
-            </button>
-          </div>
-        </div>
-      </div>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Users Management"
+        description="Manage admin users and their permissions"
+        actions={
+          !showForm ? (
+            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New User</AdminPrimaryButton>
+          ) : null
+        }
+      />
 
       {error && (
         <div className="mb-8 p-6 bg-red-100 border border-red-400 text-red-700 rounded-lg">
@@ -175,8 +177,7 @@ export default function UsersManagement() {
       )}
 
       {showForm ? (
-        <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 mb-8">
-          <h2 className="text-2xl font-semibold mb-6">{editingUser ? 'Edit User' : 'Add New User'}</h2>
+        <AdminPanel title={editingUser ? 'Edit User' : 'Add New User'}>
           <form onSubmit={handleSave} className="space-y-6">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">Email</label>
@@ -185,7 +186,7 @@ export default function UsersManagement() {
                 id="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                className={adminFieldClass}
                 required
               />
             </div>
@@ -196,7 +197,7 @@ export default function UsersManagement() {
                 id="password"
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                className={adminFieldClass}
                 required={!editingUser}
                 minLength={8}
                 placeholder={editingUser ? 'Leave blank to keep current password' : ''}
@@ -209,7 +210,7 @@ export default function UsersManagement() {
                 id="full_name"
                 value={formData.fullName}
                 onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                className={adminFieldClass}
               />
             </div>
             <div>
@@ -218,30 +219,23 @@ export default function UsersManagement() {
                 id="role"
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as User['role'] })}
-                className="w-full px-4 py-3 rounded-lg border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                className={adminFieldClass}
                 required
               >
                 <option value="editor">Editor</option>
                 <option value="admin">Admin</option>
               </select>
             </div>
-            <div className="flex justify-end space-x-4 pt-6">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium"
-              >
+            <div className="flex justify-end gap-2 pt-6">
+              <AdminSecondaryButton type="button" onClick={handleCancel}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
-              >
+              </AdminSecondaryButton>
+              <AdminPrimaryButton type="submit">
                 {editingUser ? 'Save Changes' : 'Create User'}
-              </button>
+              </AdminPrimaryButton>
             </div>
           </form>
-        </div>
+        </AdminPanel>
       ) : (
         <div>
           <DataTable
@@ -264,11 +258,10 @@ export default function UsersManagement() {
               key: 'role',
               label: 'Role',
               sortable: true,
+              width: '1%',
+              cellClassName: 'whitespace-nowrap',
               render: (user: User) => (
-                <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
-                  ${user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
-                  {user.role}
-                </span>
+                <AdminBadge tone={user.role === 'admin' ? 'purple' : 'sky'}>{user.role}</AdminBadge>
               )
             },
             {
@@ -317,41 +310,26 @@ export default function UsersManagement() {
           loading={loading}
           emptyMessage="No users found. Click 'Add New User' to get started."
           actions={(user) => (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEdit(user);
-                }}
-                className="text-indigo-600 hover:text-indigo-800 px-3 py-1 rounded border border-indigo-600 hover:bg-indigo-50 transition-colors text-xs"
-              >
+            <>
+              <AdminActionButton tone="primary" onClick={() => handleEdit(user)}>
                 Edit
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteUser(user.id);
-                }}
-                className="text-red-600 hover:text-red-800 px-3 py-1 rounded border border-red-600 hover:bg-red-50 transition-colors text-xs"
-              >
+              </AdminActionButton>
+              <AdminActionButton tone="danger" onClick={() => handleDeleteUser(user.id)}>
                 Delete
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSendResetLink(user);
-                }}
+              </AdminActionButton>
+              <AdminActionButton
+                tone="neutral"
                 disabled={sendingResetForId === user.id}
-                className="text-blue-600 hover:text-blue-800 px-3 py-1 rounded border border-blue-600 hover:bg-blue-50 transition-colors text-xs disabled:opacity-50"
+                onClick={() => handleSendResetLink(user)}
               >
-                {sendingResetForId === user.id ? 'Sending...' : 'Send Reset Link'}
-              </button>
-            </div>
+                {sendingResetForId === user.id ? 'Sending...' : 'Reset link'}
+              </AdminActionButton>
+            </>
           )}
           onRowClick={(user) => handleEdit(user)}
         />
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 } 

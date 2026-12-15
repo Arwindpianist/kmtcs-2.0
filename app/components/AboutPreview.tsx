@@ -8,55 +8,66 @@ import { Button } from '@/app/components/ui/button';
 
 const AboutPreview = () => {
   return (
-    <section className="py-20 bg-background-primary">
-      <motion.div
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true, amount: 0.5 }}
-        transition={{ duration: 0.7 }}
-      >
+    <section className="bg-background-primary py-16 md:py-20">
       <div className="container mx-auto px-4">
-        <div className="grid md:grid-cols-2 gap-12 items-center">
-          <div className="prose lg:prose-lg max-w-none">
-            <h2 className="text-3xl font-bold text-foreground mb-4">About KMTCS</h2>
-            <p className="text-muted-foreground break-words leading-relaxed">
-              KM Training and Consulting Services (KMTCS) is a leading provider of engineering, management, and IT consulting and training services. We serve a diverse range of clients from private and public enterprises, helping them achieve significant and lasting improvements in their operational performance.
+        <div className="grid items-center gap-10 md:grid-cols-2 md:gap-12">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.45 }}
+          >
+            <h2 className="mb-4 text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+              About KMTCS
+            </h2>
+            <p className="leading-relaxed text-muted-foreground">
+              We provide engineering, management, and IT training and consulting for private and
+              public organisations across Malaysia.
             </p>
-            <p className="text-muted-foreground break-words leading-relaxed mt-4">
-              Our approach is rooted in scientific thinking and data-driven decision-making. We specialize in providing our clients with the knowledge and tools to optimize their processes and drive sustainable growth.
+            <p className="mt-4 leading-relaxed text-muted-foreground">
+              Our work is practical and data-driven — focused on skills your teams can apply
+              immediately.
             </p>
-            <Button asChild variant="link" className="mt-6 text-lg" size="lg">
+            <Button asChild variant="link" className="mt-5 px-0 text-base" size="lg">
               <Link href="/about">
-                Learn More About Us
-                <FiArrowRight className="ml-2 w-4 h-4" />
+                Learn more
+                <FiArrowRight className="ml-2 size-4" />
               </Link>
             </Button>
-          </div>
-          <div className="space-y-6">
-            <Card className="border-2 hover:border-primary/20 transition-colors">
-              <CardHeader>
-                <CardTitle className="text-xl">Our Mission</CardTitle>
+          </motion.div>
+
+          <motion.div
+            className="space-y-4"
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+          >
+            <Card className="border-border/70">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg">Mission</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground leading-relaxed break-words">
-                  To empower organizations through expert-led training and innovative consulting, fostering a culture of continuous improvement and operational excellence.
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Empower organisations with expert training and consulting that improve day-to-day
+                  performance.
                 </p>
               </CardContent>
             </Card>
-            <Card className="border-2 hover:border-primary/20 transition-colors">
-              <CardHeader>
-                <CardTitle className="text-xl break-words">Our Vision</CardTitle>
+            <Card className="border-border/70">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg">Vision</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground leading-relaxed break-words">
-                  To be the region's most trusted partner for transformative business solutions, recognized for our commitment to quality, integrity, and client success.
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Be the trusted partner for practical, high-quality capability building in the
+                  region.
                 </p>
               </CardContent>
             </Card>
-          </div>
+          </motion.div>
         </div>
       </div>
-      </motion.div>
     </section>
   );
 };

@@ -39,9 +39,9 @@ function ServiceSection({
 }) {
   return (
     <section className="space-y-6">
-      <div className="space-y-3">
-        <h2 className="text-2xl md:text-3xl font-bold text-foreground">{title}</h2>
-        <p className="text-muted-foreground max-w-3xl">{subtitle}</p>
+      <div className="space-y-1.5">
+        <h2 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{title}</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">{subtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -145,29 +145,32 @@ export default function ServicesPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <section className="border-b border-border/60 bg-muted/30">
-        <div className="container mx-auto px-4 py-16">
+      <section className="border-b border-border/60 bg-gradient-to-b from-slate-50 to-muted/40">
+        <div className="container mx-auto px-4 py-12 md:py-14">
           <div className="mx-auto max-w-3xl text-center">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
+              transition={{ duration: 0.4 }}
             >
-              <Badge variant="outline" className="mb-4">KMTCS Service Catalogue</Badge>
-              <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4">Training and Consulting Services</h1>
-              <p className="text-lg text-muted-foreground mb-8">
-                Discover our active service offerings and find the right programme for your team.
+              <h1 className="mb-3 text-3xl font-bold tracking-tight text-foreground md:text-5xl">
+                Services
+              </h1>
+              <p className="mb-6 text-base text-muted-foreground md:text-lg">
+                Active training and consulting programmes for your team.
               </p>
-              <div className="max-w-md mx-auto">
+              <div className="mx-auto max-w-md">
                 <input
                   type="text"
                   placeholder="Search services..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm text-foreground shadow-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full rounded-xl border border-input bg-background px-4 py-3 text-sm text-foreground shadow-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:shadow-md"
                 />
               </div>
-              <p className="mt-4 text-sm text-muted-foreground">{total} result{total === 1 ? '' : 's'} shown</p>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {total} result{total === 1 ? '' : 's'}
+              </p>
             </motion.div>
           </div>
         </div>

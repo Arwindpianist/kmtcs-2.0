@@ -5,6 +5,17 @@ import { motion } from 'framer-motion';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import DataTable from '@/app/components/admin/DataTable';
 import { logger } from '@/app/lib/logger';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminWrapText,
+  adminFieldClass,
+} from '@/app/components/admin/AdminUI';
 
 interface Consultant {
   id: string;
@@ -205,28 +216,16 @@ export default function ConsultantsManagement() {
   }
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <div>
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center mb-6 lg:mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">Manage Consultants</h1>
-              <p className="text-gray-600">Manage expert consultants and trainers for your services</p>
-            </div>
-            <button
-              onClick={() => setShowForm(true)}
-              className="mt-4 lg:mt-0 bg-yellow-600 text-white px-4 lg:px-6 py-2 lg:py-3 rounded-lg hover:bg-yellow-700 transition-colors font-medium text-sm lg:text-base"
-            >
-              Add New Consultant
-            </button>
-          </div>
-        </motion.div>
-      </div>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Manage Consultants"
+        description="Manage expert consultants and trainers for your services"
+        actions={
+          !showForm ? (
+            <AdminPrimaryButton onClick={() => setShowForm(true)}>Add New Consultant</AdminPrimaryButton>
+          ) : null
+        }
+      />
 
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-6 py-4 rounded-lg relative mb-8" role="alert">
@@ -242,14 +241,13 @@ export default function ConsultantsManagement() {
       )}
 
       {showForm ? (
-        <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-200 mb-8">
+        <AdminPanel title={editingConsultant ? 'Edit Consultant' : 'Add New Consultant'}>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3 }}
           >
-            <h2 className="text-2xl font-semibold mb-6">{editingConsultant ? 'Edit Consultant' : 'Add New Consultant'}</h2>
             <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -260,7 +258,7 @@ export default function ConsultantsManagement() {
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -275,7 +273,7 @@ export default function ConsultantsManagement() {
                   value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   placeholder="Enter consultant role"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                  className={adminFieldClass}
                 />
                 <div className="flex flex-wrap gap-2">
                   <span className="text-sm text-gray-500">Common roles:</span>
@@ -327,7 +325,7 @@ export default function ConsultantsManagement() {
                 rows={3}
                 value={formData.short_bio}
                 onChange={(e) => setFormData({ ...formData, short_bio: e.target.value })}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -340,7 +338,7 @@ export default function ConsultantsManagement() {
                 rows={6}
                 value={formData.full_bio}
                 onChange={(e) => setFormData({ ...formData, full_bio: e.target.value })}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -353,7 +351,7 @@ export default function ConsultantsManagement() {
                 value={formData.academic_qualifications || ''}
                 onChange={(e) => setFormData({ ...formData, academic_qualifications: e.target.value })}
                 placeholder="e.g., E&E Engineering Degree with Honours awarded by Engineering Council, UK (EC Part 2)"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -366,7 +364,7 @@ export default function ConsultantsManagement() {
                 value={formData.professional_certifications || ''}
                 onChange={(e) => setFormData({ ...formData, professional_certifications: e.target.value })}
                 placeholder="e.g., Professional Engineer (P.Eng), Board of Engineers, Malaysia (BEM)&#10;Chartered Engineer (CEng) by the Engineering Council (EC) of UK&#10;Member of the Institution of Engineering and Technology, UK (MIET)"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -379,7 +377,7 @@ export default function ConsultantsManagement() {
                 value={formData.career_experiences || ''}
                 onChange={(e) => setFormData({ ...formData, career_experiences: e.target.value })}
                 placeholder="e.g., Six Sigma Trainer and Consultant&#10;Senior Staff Engineer at Infineon Technologies Sdn Bhd, Malacca&#10;Staff Process Engineer at Freescale Semiconductor"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500"
+                className={adminFieldClass}
               />
             </div>
 
@@ -396,25 +394,17 @@ export default function ConsultantsManagement() {
               </label>
             </div>
 
-            <div className="flex justify-end space-x-4 pt-6">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium"
-              >
+            <div className="flex justify-end gap-2 pt-6">
+              <AdminSecondaryButton type="button" onClick={handleCancel}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-3 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 disabled:opacity-50 font-medium"
-              >
-                {saving ? 'Saving...' : (editingConsultant ? 'Update Consultant' : 'Add Consultant')}
-              </button>
+              </AdminSecondaryButton>
+              <AdminPrimaryButton type="submit" disabled={saving}>
+                {saving ? 'Saving...' : editingConsultant ? 'Update Consultant' : 'Add Consultant'}
+              </AdminPrimaryButton>
             </div>
             </form>
           </motion.div>
-        </div>
+        </AdminPanel>
       ) : (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -434,12 +424,9 @@ export default function ConsultantsManagement() {
                 <p className="text-gray-600 mb-8 leading-relaxed">
                   Get started by adding your first consultant. This will help showcase your expert team members.
                 </p>
-                <button
-                  onClick={() => setShowForm(true)}
-                  className="bg-yellow-600 text-white px-8 py-3 rounded-lg hover:bg-yellow-700 transition-colors font-medium"
-                >
+                <AdminPrimaryButton onClick={() => setShowForm(true)}>
                   Add Your First Consultant
-                </button>
+                </AdminPrimaryButton>
               </div>
             </div>
           ) : (
@@ -460,10 +447,12 @@ export default function ConsultantsManagement() {
                           e.currentTarget.src = '/default-avatar.svg';
                         }}
                       />
-                      <div>
-                        <div className="font-medium text-gray-900">{consultant.name}</div>
-                        <div className="text-sm text-gray-500">{consultant.role}</div>
-                        <div className="text-xs text-gray-400 line-clamp-1 mt-1 max-w-md">{consultant.short_bio}</div>
+                      <div className="min-w-0">
+                        <AdminWrapText className="font-medium text-gray-900">{consultant.name}</AdminWrapText>
+                        <AdminWrapText className="text-sm text-gray-500">{consultant.role}</AdminWrapText>
+                        <AdminWrapText lines={1} className="mt-1 text-xs text-gray-400">
+                          {consultant.short_bio}
+                        </AdminWrapText>
                       </div>
                     </div>
                   )
@@ -480,14 +469,12 @@ export default function ConsultantsManagement() {
                   key: 'status',
                   label: 'Status',
                   sortable: true,
+                  width: '1%',
+                  cellClassName: 'whitespace-nowrap',
                   render: (consultant: Consultant) => (
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      consultant.status 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
-                    }`}>
+                    <AdminBadge tone={consultant.status ? 'emerald' : 'rose'}>
                       {consultant.status ? 'Active' : 'Inactive'}
-                    </span>
+                    </AdminBadge>
                   )
                 },
                 {
@@ -523,26 +510,14 @@ export default function ConsultantsManagement() {
               loading={loading}
               emptyMessage="No consultants found. Click 'Add New Consultant' to get started."
               actions={(consultant) => (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEdit(consultant);
-                    }}
-                    className="text-yellow-600 hover:text-yellow-800 px-3 py-1 rounded border border-yellow-600 hover:bg-yellow-50 transition-colors text-xs"
-                  >
+                <>
+                  <AdminActionButton tone="primary" onClick={() => handleEdit(consultant)}>
                     Edit
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(consultant.id);
-                    }}
-                    className="text-red-600 hover:text-red-800 px-3 py-1 rounded border border-red-600 hover:bg-red-50 transition-colors text-xs"
-                  >
+                  </AdminActionButton>
+                  <AdminActionButton tone="danger" onClick={() => handleDelete(consultant.id)}>
                     Delete
-                  </button>
-                </div>
+                  </AdminActionButton>
+                </>
               )}
               onRowClick={(consultant) => handleEdit(consultant)}
             />
@@ -550,6 +525,6 @@ export default function ConsultantsManagement() {
         </div>
         </motion.div>
       )}
-    </div>
+    </AdminPageShell>
   );
 } 

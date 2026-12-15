@@ -183,7 +183,7 @@ export default function TrainingCourseForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl mx-auto">
+    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-5xl space-y-6">
       {/* Basic Information */}
       <div className="bg-white p-6 rounded-lg shadow">
         <h3 className="text-lg font-semibold mb-4">Basic Information</h3>

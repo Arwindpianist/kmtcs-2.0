@@ -1,13 +1,37 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { toast } from 'sonner';
+import {
+  CheckCircleIcon,
+  ClipboardDocumentIcon,
+  ClockIcon,
+  LinkIcon,
+  PlusIcon,
+  UserGroupIcon,
+  UsersIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline';
 import DataTable from '@/app/components/admin/DataTable';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminCallout,
+  AdminEyebrow,
+  AdminMetricCard,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPanel,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminWrapText,
+  adminFieldClass,
+} from '@/app/components/admin/AdminUI';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
 
 type PartnerStatus = 'pending' | 'approved' | 'rejected' | 'inactive';
+type ReferralsTab = 'partners' | 'leads';
 
 interface ReferralPartner {
   id: string;
@@ -47,30 +71,38 @@ interface ReferralLead {
   created_at: string;
 }
 
-function openContactsAdmin() {
-  window.location.href = '/admin/contacts';
-}
-
 interface LeadCounts {
   total: number;
   this_week: number;
   completed: number;
 }
 
-type ReferralsTab = 'partners' | 'leads';
-
-const statusStyles: Record<PartnerStatus, string> = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  approved: 'bg-green-100 text-green-800',
-  rejected: 'bg-red-100 text-red-800',
-  inactive: 'bg-gray-100 text-gray-700',
+const partnerStatusBadgeTone: Record<PartnerStatus, 'amber' | 'emerald' | 'rose' | 'slate'> = {
+  pending: 'amber',
+  approved: 'emerald',
+  rejected: 'rose',
+  inactive: 'slate',
 };
 
-const leadStatusStyles: Record<string, string> = {
-  new: 'bg-green-100 text-green-800',
-  in_progress: 'bg-yellow-100 text-yellow-800',
-  completed: 'bg-blue-100 text-blue-800',
-  archived: 'bg-gray-100 text-gray-700',
+const statusLabels: Record<PartnerStatus, string> = {
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  inactive: 'Inactive',
+};
+
+const leadStatusBadgeTone: Record<string, 'emerald' | 'amber' | 'indigo' | 'slate'> = {
+  new: 'emerald',
+  in_progress: 'amber',
+  completed: 'indigo',
+  archived: 'slate',
+};
+
+const leadStatusLabels: Record<string, string> = {
+  new: 'New',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  archived: 'Archived',
 };
 
 const initialCreateForm = {
@@ -108,6 +140,7 @@ export default function AdminReferralsPage() {
   const [saving, setSaving] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [createForm, setCreateForm] = useState(initialCreateForm);
+  const [selectedLead, setSelectedLead] = useState<ReferralLead | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -241,41 +274,61 @@ export default function AdminReferralsPage() {
   if (loading) return <AdminTablePageSkeleton />;
 
   return (
-    <div className="mx-auto max-w-7xl p-4 lg:p-8">
-      <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">Referrals</h1>
-            <p className="mt-1 text-gray-600">
-              Manage referral tenants and track successful leads attributed from partner links.
-            </p>
-          </div>
-          {activeTab === 'partners' ? (
-            <button
-              type="button"
+    <AdminPageShell>
+      <AdminPageHeader
+        eyebrow={
+          <AdminEyebrow>
+            <UserGroupIcon className="h-3.5 w-3.5 shrink-0" />
+            Partner program
+          </AdminEyebrow>
+        }
+        title="Referrals"
+        description="Onboard partners, share tracked training links, and review attributed leads for commission follow-up."
+        actions={
+          activeTab === 'partners' ? (
+            <AdminPrimaryButton
               onClick={() => {
                 setShowCreateForm((prev) => !prev);
                 setEditing(null);
               }}
-              className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
             >
-              {showCreateForm ? 'Close Form' : 'Add Referral Tenant'}
-            </button>
-          ) : null}
-        </div>
-      </motion.div>
+              {showCreateForm ? (
+                <>
+                  <XMarkIcon className="h-4 w-4" />
+                  Close form
+                </>
+              ) : (
+                <>
+                  <PlusIcon className="h-4 w-4" />
+                  Add referral tenant
+                </>
+              )}
+            </AdminPrimaryButton>
+          ) : (
+            <AdminSecondaryButton href="/admin/contacts">Open contacts inbox</AdminSecondaryButton>
+          )
+        }
+      />
 
-      <div className="mb-6 flex gap-2 border-b border-gray-200">
+      <div className="mb-5 inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
         <button
           type="button"
           onClick={() => setActiveTab('partners')}
-          className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
             activeTab === 'partners'
-              ? 'border-indigo-600 text-indigo-700'
-              : 'border-transparent text-gray-500 hover:text-gray-800'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Partners ({counts.total})
+          <UsersIcon className="h-4 w-4" />
+          Partners
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs ${
+              activeTab === 'partners' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            {counts.total}
+          </span>
         </button>
         <button
           type="button"
@@ -284,472 +337,580 @@ export default function AdminReferralsPage() {
             setShowCreateForm(false);
             setEditing(null);
           }}
-          className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
             activeTab === 'leads'
-              ? 'border-indigo-600 text-indigo-700'
-              : 'border-transparent text-gray-500 hover:text-gray-800'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Successful Referrals ({leadCounts.total})
+          <CheckCircleIcon className="h-4 w-4" />
+          Successful referrals
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs ${
+              activeTab === 'leads' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            {leadCounts.total}
+          </span>
         </button>
       </div>
 
+      {activeTab === 'partners' && counts.pending > 0 ? (
+        <AdminCallout icon={<ClockIcon className="h-5 w-5 text-amber-600" />}>
+          <p className="font-medium">
+            {counts.pending} partner application{counts.pending === 1 ? '' : 's'} awaiting review
+          </p>
+          <p className="mt-0.5 text-amber-800/80">
+            Filter by Pending below to approve or reject applicants.
+          </p>
+        </AdminCallout>
+      ) : null}
+
       {activeTab === 'partners' ? (
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            { label: 'Pending', value: counts.pending },
-            { label: 'Approved', value: counts.approved },
-            { label: 'Inactive', value: counts.inactive },
-            { label: 'Total', value: counts.total },
-          ].map((card) => (
-            <div key={card.label} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-xs uppercase tracking-wide text-gray-500">{card.label}</p>
-              <p className="mt-1 text-2xl font-semibold text-gray-900">{card.value}</p>
-            </div>
-          ))}
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <AdminMetricCard label="Pending" value={counts.pending} hint="Needs review" tone="amber" />
+          <AdminMetricCard label="Approved" value={counts.approved} hint="Live partner pages" tone="emerald" />
+          <AdminMetricCard label="Inactive" value={counts.inactive} hint="Paused tenants" tone="slate" />
+          <AdminMetricCard label="Total partners" value={counts.total} hint="All statuses" tone="indigo" />
         </div>
       ) : (
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
-          {[
-            { label: 'Attributed leads', value: leadCounts.total },
-            { label: 'This week', value: leadCounts.this_week },
-            { label: 'Completed', value: leadCounts.completed },
-          ].map((card) => (
-            <div key={card.label} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-xs uppercase tracking-wide text-gray-500">{card.label}</p>
-              <p className="mt-1 text-2xl font-semibold text-gray-900">{card.value}</p>
-            </div>
-          ))}
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <AdminMetricCard label="Attributed leads" value={leadCounts.total} hint="From tracked links" tone="indigo" />
+          <AdminMetricCard label="This week" value={leadCounts.this_week} hint="Last 7 days" tone="sky" />
+          <AdminMetricCard label="Completed" value={leadCounts.completed} hint="Marked done in contacts" tone="emerald" />
         </div>
       )}
 
       {activeTab === 'partners' && showCreateForm ? (
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:p-6">
-          <h2 className="text-lg font-semibold text-gray-900">Add referral tenant</h2>
-          <p className="mt-1 text-sm text-gray-600">
-            Creates a partner page at /referral/[slug]. Leave slug/code blank to auto-generate.
-          </p>
-          <form onSubmit={createPartner} className="mt-4 grid gap-4 md:grid-cols-2">
+        <AdminPanel
+          title="Add referral tenant"
+          description="Creates `/referral/[slug]`. Leave slug and code blank to auto-generate."
+        >
+          <form onSubmit={createPartner} className="space-y-6">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Company name *</label>
-              <input
-                required
-                value={createForm.company_name}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, company_name: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Required details
+              </h3>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Company name *</label>
+                  <input
+                    required
+                    value={createForm.company_name}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, company_name: e.target.value }))}
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Contact name *</label>
+                  <input
+                    required
+                    value={createForm.contact_name}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, contact_name: e.target.value }))}
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Email *</label>
+                  <input
+                    required
+                    type="email"
+                    value={createForm.email}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Status</label>
+                  <select
+                    value={createForm.status}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({ ...prev, status: e.target.value as PartnerStatus }))
+                    }
+                    className={adminFieldClass}
+                  >
+                    <option value="approved">Approved (page live)</option>
+                    <option value="pending">Pending</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
             </div>
+
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Contact name *</label>
-              <input
-                required
-                value={createForm.contact_name}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, contact_name: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Optional identity
+              </h3>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Phone</label>
+                  <input
+                    value={createForm.phone}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, phone: e.target.value }))}
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Website</label>
+                  <input
+                    value={createForm.website}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, website: e.target.value }))}
+                    placeholder="https://"
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Slug</label>
+                  <input
+                    value={createForm.slug}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, slug: e.target.value }))}
+                    placeholder="acme-training"
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Referral code</label>
+                  <input
+                    value={createForm.referral_code}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        referral_code: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    placeholder="ACME12AB"
+                    className={adminFieldClass}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Notes</label>
+                  <textarea
+                    value={createForm.notes}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, notes: e.target.value }))}
+                    rows={3}
+                    className={adminFieldClass}
+                  />
+                </div>
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Email *</label>
-              <input
-                required
-                type="email"
-                value={createForm.email}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Phone</label>
-              <input
-                value={createForm.phone}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, phone: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Website</label>
-              <input
-                value={createForm.website}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, website: e.target.value }))}
-                placeholder="https://"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
-              <select
-                value={createForm.status}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, status: e.target.value as PartnerStatus }))
-                }
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              >
-                <option value="approved">Approved (page live)</option>
-                <option value="pending">Pending</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Slug (optional)</label>
-              <input
-                value={createForm.slug}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, slug: e.target.value }))}
-                placeholder="acme-training"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">
-                Referral code (optional)
-              </label>
-              <input
-                value={createForm.referral_code}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, referral_code: e.target.value.toUpperCase() }))
-                }
-                placeholder="ACME12AB"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="mb-1 block text-sm font-medium text-gray-700">Notes</label>
-              <textarea
-                value={createForm.notes}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, notes: e.target.value }))}
-                rows={3}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div className="md:col-span-2 flex justify-end gap-2">
-              <button
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <AdminSecondaryButton
                 type="button"
                 onClick={() => {
                   setShowCreateForm(false);
                   setCreateForm(initialCreateForm);
                 }}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
-              >
-                {saving ? 'Creating...' : 'Create Tenant'}
-              </button>
+              </AdminSecondaryButton>
+              <AdminPrimaryButton type="submit" disabled={saving}>
+                {saving ? 'Creating...' : 'Create tenant'}
+              </AdminPrimaryButton>
             </div>
           </form>
-        </div>
+        </AdminPanel>
       ) : null}
 
       {activeTab === 'partners' && editing ? (
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Edit partner — {editing.company_name}
-          </h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Slug</label>
-              <input
-                value={editSlug}
-                onChange={(e) => setEditSlug(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Referral code</label>
-              <input
-                value={editCode}
-                onChange={(e) => setEditCode(e.target.value.toUpperCase())}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() =>
-                updatePartner(editing.id, { slug: editSlug, referral_code: editCode })
-              }
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              Save
-            </button>
+        <AdminPanel
+          tone="accent"
+          title="Edit partner identity"
+          description={editing.company_name}
+          footer={
+            <>
+              <AdminSecondaryButton type="button" onClick={() => setEditing(null)}>
+                Cancel
+              </AdminSecondaryButton>
+              <AdminPrimaryButton
+                type="button"
+                disabled={saving}
+                onClick={() => updatePartner(editing.id, { slug: editSlug, referral_code: editCode })}
+              >
+                Save changes
+              </AdminPrimaryButton>
+            </>
+          }
+        >
+          <div className="mb-2 flex justify-end">
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700"
+              className="rounded-md p-1 text-slate-500 hover:bg-white hover:text-slate-800"
+              aria-label="Close edit panel"
             >
-              Cancel
+              <XMarkIcon className="h-5 w-5" />
             </button>
           </div>
-        </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Slug</label>
+              <input
+                value={editSlug}
+                onChange={(e) => setEditSlug(e.target.value)}
+                className={adminFieldClass}
+              />
+              <p className="mt-1 text-xs text-slate-500">Public page: /referral/{editSlug || '…'}</p>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">Referral code</label>
+              <input
+                value={editCode}
+                onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                className={adminFieldClass}
+              />
+              <p className="mt-1 text-xs text-slate-500">Used as ?ref= on training links</p>
+            </div>
+          </div>
+        </AdminPanel>
       ) : null}
 
-      {activeTab === 'partners' ? (
-        <DataTable
-          data={rows}
-          searchable
-          searchPlaceholder="Search company, contact, email, or code..."
-          pageSize={20}
-          columns={[
-            {
-              key: 'company_name',
-              label: 'Company',
-              sortable: true,
-              render: (item) => (
-                <div>
-                  <p className="font-medium text-gray-900">{item.company_name}</p>
-                  <p className="text-xs text-gray-500">/{item.slug}</p>
-                </div>
-              ),
-            },
-            {
-              key: 'contact_name',
-              label: 'Contact',
-              sortable: true,
-              render: (item) => (
-                <div>
-                  <p className="text-sm text-gray-900">{item.contact_name}</p>
-                  <p className="text-xs text-gray-500">{item.email}</p>
-                </div>
-              ),
-            },
-            {
-              key: 'referral_code',
-              label: 'Code',
-              sortable: true,
-              render: (item) => (
-                <button
-                  type="button"
-                  onClick={() => copyText(item.referral_code, 'Referral code')}
-                  className="rounded border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
-                >
-                  {item.referral_code}
-                </button>
-              ),
-            },
-            {
-              key: 'status',
-              label: 'Status',
-              sortable: true,
-              render: (item) => (
-                <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[item.status]}`}>
-                  {item.status}
-                </span>
-              ),
-            },
-            {
-              key: 'created_at',
-              label: 'Applied',
-              sortable: true,
-              render: (item) => new Date(item.created_at).toLocaleDateString('en-GB'),
-            },
-          ]}
-          filters={[
-            {
-              key: 'status',
-              label: 'Status',
-              type: 'select',
-              options: [
-                { value: 'pending', label: 'Pending' },
-                { value: 'approved', label: 'Approved' },
-                { value: 'rejected', label: 'Rejected' },
-                { value: 'inactive', label: 'Inactive' },
-              ],
-            },
-          ]}
-          actions={(item) => (
-            <div className="flex flex-wrap gap-1.5">
-              {item.status === 'pending' ? (
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <div className={selectedLead && activeTab === 'leads' ? 'lg:w-2/3' : 'w-full'}>
+          {activeTab === 'partners' ? (
+            <DataTable
+              data={rows}
+              searchable
+              searchPlaceholder="Search company, contact, email, or code..."
+              pageSize={20}
+              columns={[
+                {
+                  key: 'company_name',
+                  label: 'Company',
+                  sortable: true,
+                  width: '24%',
+                  render: (item) => (
+                    <div>
+                      <AdminWrapText className="font-medium text-slate-900">{item.company_name}</AdminWrapText>
+                      <p className="mt-0.5 font-mono text-xs text-slate-500">/{item.slug}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'contact_name',
+                  label: 'Contact',
+                  sortable: true,
+                  width: '22%',
+                  render: (item) => (
+                    <div>
+                      <p className="text-sm text-slate-900">{item.contact_name}</p>
+                      <p className="text-xs text-slate-500">{item.email}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'referral_code',
+                  label: 'Code',
+                  sortable: true,
+                  width: '14%',
+                  render: (item) => (
+                    <button
+                      type="button"
+                      onClick={() => copyText(item.referral_code, 'Referral code')}
+                      className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 font-mono text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <ClipboardDocumentIcon className="h-3.5 w-3.5" />
+                      {item.referral_code}
+                    </button>
+                  ),
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  sortable: true,
+                  width: '1%',
+                  cellClassName: 'whitespace-nowrap',
+                  render: (item) => (
+                    <AdminBadge tone={partnerStatusBadgeTone[item.status]}>
+                      {statusLabels[item.status]}
+                    </AdminBadge>
+                  ),
+                },
+                {
+                  key: 'created_at',
+                  label: 'Created',
+                  sortable: true,
+                  width: '12%',
+                  render: (item) => (
+                    <span className="text-sm text-slate-600">
+                      {new Date(item.created_at).toLocaleDateString('en-GB')}
+                    </span>
+                  ),
+                },
+              ]}
+              filters={[
+                {
+                  key: 'status',
+                  label: 'Status',
+                  type: 'select',
+                  options: [
+                    { value: 'pending', label: 'Pending' },
+                    { value: 'approved', label: 'Approved' },
+                    { value: 'rejected', label: 'Rejected' },
+                    { value: 'inactive', label: 'Inactive' },
+                  ],
+                },
+              ]}
+              actions={(item) => (
                 <>
-                  <button
-                    type="button"
-                    onClick={() => updatePartner(item.id, { status: 'approved' })}
-                    className="rounded border border-green-600 px-2 py-1 text-xs text-green-700 hover:bg-green-50"
+                  {item.status === 'pending' ? (
+                    <>
+                      <AdminActionButton
+                        tone="success"
+                        onClick={() => updatePartner(item.id, { status: 'approved' })}
+                      >
+                        Approve
+                      </AdminActionButton>
+                      <AdminActionButton
+                        tone="danger"
+                        onClick={() => updatePartner(item.id, { status: 'rejected' })}
+                      >
+                        Reject
+                      </AdminActionButton>
+                    </>
+                  ) : null}
+                  {item.status === 'approved' ? (
+                    <>
+                      <AdminActionButton
+                        tone="primary"
+                        onClick={() => copyText(partnerPageUrl(item.slug), 'Partner page URL')}
+                      >
+                        Copy page
+                      </AdminActionButton>
+                      <AdminActionButton
+                        tone="neutral"
+                        onClick={() =>
+                          window.open(partnerPageUrl(item.slug), '_blank', 'noopener,noreferrer')
+                        }
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <LinkIcon className="h-3.5 w-3.5" />
+                          Open
+                        </span>
+                      </AdminActionButton>
+                      <AdminActionButton
+                        tone="neutral"
+                        onClick={() => updatePartner(item.id, { status: 'inactive' })}
+                      >
+                        Deactivate
+                      </AdminActionButton>
+                    </>
+                  ) : null}
+                  {item.status === 'inactive' ? (
+                    <AdminActionButton
+                      tone="success"
+                      onClick={() => updatePartner(item.id, { status: 'approved' })}
+                    >
+                      Reactivate
+                    </AdminActionButton>
+                  ) : null}
+                  <AdminActionButton
+                    tone="neutral"
+                    onClick={() => {
+                      setShowCreateForm(false);
+                      setEditing(item);
+                      setEditSlug(item.slug);
+                      setEditCode(item.referral_code);
+                    }}
                   >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updatePartner(item.id, { status: 'rejected' })}
-                    className="rounded border border-red-500 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-                  >
-                    Reject
-                  </button>
+                    Edit
+                  </AdminActionButton>
                 </>
-              ) : null}
-              {item.status === 'approved' ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => copyText(partnerPageUrl(item.slug), 'Partner page URL')}
-                    className="rounded border border-indigo-600 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-50"
-                  >
-                    Copy page
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.open(partnerPageUrl(item.slug), '_blank', 'noopener,noreferrer')}
-                    className="rounded border border-gray-400 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
-                  >
-                    Open
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updatePartner(item.id, { status: 'inactive' })}
-                    className="rounded border border-gray-400 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
-                  >
-                    Deactivate
-                  </button>
-                </>
-              ) : null}
-              {item.status === 'inactive' ? (
-                <button
-                  type="button"
-                  onClick={() => updatePartner(item.id, { status: 'approved' })}
-                  className="rounded border border-green-600 px-2 py-1 text-xs text-green-700 hover:bg-green-50"
-                >
-                  Reactivate
-                </button>
-              ) : null}
+              )}
+              emptyMessage="No referral partners yet. Add a tenant or wait for /referral applications."
+            />
+          ) : (
+            <DataTable
+              data={leads}
+              searchable
+              searchPlaceholder="Search lead, partner, training, or referral code..."
+              pageSize={25}
+              onRowClick={(item) => setSelectedLead(item)}
+              columns={[
+                {
+                  key: 'partner_company_name',
+                  label: 'Partner',
+                  sortable: true,
+                  width: '18%',
+                  render: (item) => (
+                    <div>
+                      <AdminWrapText className="font-medium text-slate-900">
+                        {item.partner_company_name || 'Unknown partner'}
+                      </AdminWrapText>
+                      {item.partner_slug ? (
+                        <p className="font-mono text-xs text-slate-500">/{item.partner_slug}</p>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'referral_code',
+                  label: 'Code',
+                  sortable: true,
+                  width: '12%',
+                  render: (item) => (
+                    <span className="inline-flex rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 font-mono text-xs font-medium text-indigo-700">
+                      {item.referral_code || '—'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'name',
+                  label: 'Lead',
+                  sortable: true,
+                  width: '20%',
+                  render: (item) => (
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">{item.name}</p>
+                      <p className="text-xs text-slate-500">{item.email}</p>
+                      {item.company ? <p className="text-xs text-slate-400">{item.company}</p> : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'training_title',
+                  label: 'Training',
+                  sortable: true,
+                  width: '20%',
+                  render: (item) => (
+                    <div>
+                      <AdminWrapText className="text-sm text-slate-900">
+                        {item.training_title || 'General enquiry'}
+                      </AdminWrapText>
+                      <p className="text-xs text-slate-500">
+                        {item.submission_type === 'training_enquiry'
+                          ? 'Training enquiry'
+                          : 'General'}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  sortable: true,
+                  width: '1%',
+                  cellClassName: 'whitespace-nowrap',
+                  render: (item) => (
+                    <AdminBadge tone={leadStatusBadgeTone[item.status] || 'slate'}>
+                      {leadStatusLabels[item.status] || item.status}
+                    </AdminBadge>
+                  ),
+                },
+                {
+                  key: 'created_at',
+                  label: 'Received',
+                  sortable: true,
+                  width: '12%',
+                  render: (item) => (
+                    <div className="text-sm text-slate-600">
+                      {new Date(item.created_at).toLocaleDateString('en-GB')}
+                      <div className="text-xs text-slate-400">
+                        {new Date(item.created_at).toLocaleTimeString('en-GB', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </div>
+                    </div>
+                  ),
+                },
+              ]}
+              filters={[
+                {
+                  key: 'status',
+                  label: 'Lead status',
+                  type: 'select',
+                  options: [
+                    { value: 'new', label: 'New' },
+                    { value: 'in_progress', label: 'In Progress' },
+                    { value: 'completed', label: 'Completed' },
+                    { value: 'archived', label: 'Archived' },
+                  ],
+                },
+                {
+                  key: 'submission_type',
+                  label: 'Type',
+                  type: 'select',
+                  options: [
+                    { value: 'training_enquiry', label: 'Training enquiry' },
+                    { value: 'general', label: 'General' },
+                  ],
+                },
+              ]}
+              actions={(item) => (
+                <AdminActionButton tone="primary" onClick={() => setSelectedLead(item)}>
+                  Details
+                </AdminActionButton>
+              )}
+              emptyMessage="No successful referrals yet. Leads appear when visitors submit enquiries via a partner ?ref= link."
+            />
+          )}
+        </div>
+
+        {activeTab === 'leads' && selectedLead ? (
+          <aside className="w-full self-start rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:w-1/3">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Lead detail</p>
+                <h2 className="mt-1 text-lg font-semibold text-slate-900">{selectedLead.name}</h2>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditing(item);
-                  setEditSlug(item.slug);
-                  setEditCode(item.referral_code);
-                }}
-                className="rounded border border-gray-400 px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                onClick={() => setSelectedLead(null)}
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                Edit
+                <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
-          )}
-          emptyMessage="No referral partners yet."
-        />
-      ) : (
-        <DataTable
-          data={leads}
-          searchable
-          searchPlaceholder="Search lead, partner, training, or referral code..."
-          pageSize={25}
-          columns={[
-            {
-              key: 'partner_company_name',
-              label: 'Partner',
-              sortable: true,
-              render: (item) => (
-                <div>
-                  <p className="font-medium text-gray-900">
-                    {item.partner_company_name || 'Unknown partner'}
-                  </p>
-                  {item.partner_slug ? (
-                    <p className="text-xs text-gray-500">/{item.partner_slug}</p>
-                  ) : null}
-                </div>
-              ),
-            },
-            {
-              key: 'referral_code',
-              label: 'Code',
-              sortable: true,
-              render: (item) => (
-                <span className="rounded border border-indigo-200 px-2 py-1 text-xs font-medium text-indigo-700">
-                  {item.referral_code || '—'}
-                </span>
-              ),
-            },
-            {
-              key: 'name',
-              label: 'Lead',
-              sortable: true,
-              render: (item) => (
-                <div>
-                  <p className="text-sm font-medium text-gray-900">{item.name}</p>
-                  <p className="text-xs text-gray-500">{item.email}</p>
-                  {item.company ? <p className="text-xs text-gray-400">{item.company}</p> : null}
-                </div>
-              ),
-            },
-            {
-              key: 'training_title',
-              label: 'Training',
-              sortable: true,
-              render: (item) => (
-                <div>
-                  <p className="text-sm text-gray-900">{item.training_title || 'General enquiry'}</p>
-                  <p className="text-xs text-gray-500">
-                    {item.submission_type === 'training_enquiry' ? 'Training enquiry' : 'General'}
-                  </p>
-                </div>
-              ),
-            },
-            {
-              key: 'status',
-              label: 'Status',
-              sortable: true,
-              render: (item) => (
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                    leadStatusStyles[item.status] || 'bg-gray-100 text-gray-700'
-                  }`}
-                >
-                  {item.status}
-                </span>
-              ),
-            },
-            {
-              key: 'created_at',
-              label: 'Received',
-              sortable: true,
-              render: (item) => (
-                <div className="text-sm text-gray-500">
-                  {new Date(item.created_at).toLocaleDateString('en-GB')}
-                  <div className="text-xs text-gray-400">
-                    {new Date(item.created_at).toLocaleTimeString('en-GB')}
-                  </div>
-                </div>
-              ),
-            },
-          ]}
-          filters={[
-            {
-              key: 'status',
-              label: 'Lead status',
-              type: 'select',
-              options: [
-                { value: 'new', label: 'New' },
-                { value: 'in_progress', label: 'In Progress' },
-                { value: 'completed', label: 'Completed' },
-                { value: 'archived', label: 'Archived' },
-              ],
-            },
-            {
-              key: 'submission_type',
-              label: 'Type',
-              type: 'select',
-              options: [
-                { value: 'training_enquiry', label: 'Training enquiry' },
-                { value: 'general', label: 'General' },
-              ],
-            },
-          ]}
-          actions={(item) => (
-            <button
-              type="button"
-              onClick={openContactsAdmin}
-              className="rounded border border-indigo-600 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-50"
-              title={item.message?.slice(0, 120) || 'Open contacts'}
-            >
-              Open contacts
-            </button>
-          )}
-          emptyMessage="No successful referrals yet. Leads appear here when visitors submit enquiries via a partner ?ref= link."
-        />
-      )}
-    </div>
+
+            <div className="space-y-4 text-sm">
+              <div>
+                <p className="text-xs font-medium text-slate-500">Contact</p>
+                <p className="mt-1 text-slate-900">{selectedLead.email}</p>
+                {selectedLead.phone ? <p className="text-slate-700">{selectedLead.phone}</p> : null}
+                {selectedLead.company ? (
+                  <p className="text-slate-700">{selectedLead.company}</p>
+                ) : null}
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Partner attribution</p>
+                <p className="mt-1 font-medium text-slate-900">
+                  {selectedLead.partner_company_name || 'Unknown partner'}
+                </p>
+                <p className="font-mono text-xs text-indigo-700">{selectedLead.referral_code}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Training</p>
+                <p className="mt-1 text-slate-900">
+                  {selectedLead.training_title || 'General enquiry'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Status</p>
+                <AdminBadge tone={leadStatusBadgeTone[selectedLead.status] || 'slate'}>
+                  {leadStatusLabels[selectedLead.status] || selectedLead.status}
+                </AdminBadge>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Message</p>
+                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700">
+                  {selectedLead.message}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Received</p>
+                <p className="mt-1 text-slate-700">
+                  {new Date(selectedLead.created_at).toLocaleString('en-GB')}
+                </p>
+              </div>
+            </div>
+
+            <AdminPrimaryButton href="/admin/contacts" className="mt-5 w-full">
+              Manage in contacts
+            </AdminPrimaryButton>
+          </aside>
+        ) : null}
+      </div>
+    </AdminPageShell>
   );
 }

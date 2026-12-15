@@ -30,11 +30,13 @@ const ClientCarousel = () => {
   const bottomRow = clients.slice(midpoint);
 
   return (
-    <section className="py-12 bg-background border-y border-border/60">
+    <section className="border-y border-border/60 bg-background py-12">
       <div className="container mx-auto px-4">
-        <h2 className="text-3xl font-bold text-center text-foreground mb-8">Our Clients</h2>
-        <p className="text-center text-muted-foreground max-w-2xl mx-auto mb-6">
-          Trusted by global and local organizations across energy, manufacturing, and technology.
+        <h2 className="mb-2 text-center text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+          Our clients
+        </h2>
+        <p className="mx-auto mb-8 max-w-xl text-center text-sm text-muted-foreground md:text-base">
+          Trusted across energy, manufacturing, and technology.
         </p>
 
         <div className="relative">

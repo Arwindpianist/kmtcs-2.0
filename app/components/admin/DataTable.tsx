@@ -195,14 +195,14 @@ export default function DataTable<T extends Record<string, any>>({
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {/* Toolbar */}
-      <div className="p-4 border-b border-gray-200 bg-gray-50">
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="flex-1 w-full sm:w-auto">
+      <div className="border-b border-slate-200 bg-slate-50 p-4">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="w-full flex-1 sm:w-auto">
             {searchable && (
               <div className="relative">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder={searchPlaceholder}
@@ -211,26 +211,26 @@ export default function DataTable<T extends Record<string, any>>({
                     setSearchTerm(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full rounded-lg border border-slate-300 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
               </div>
             )}
           </div>
 
           {filters.length > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 px-4 py-2 border rounded-lg transition-colors ${
+                className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm transition-colors ${
                   showFilters || activeFilterCount > 0
-                    ? 'bg-blue-50 border-blue-300 text-blue-700'
-                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <FunnelIcon className="w-4 h-4" />
+                <FunnelIcon className="h-4 w-4" />
                 Filters
                 {activeFilterCount > 0 && (
-                  <span className="bg-blue-600 text-white text-xs rounded-full px-2 py-0.5">
+                  <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs text-white">
                     {activeFilterCount}
                   </span>
                 )}
@@ -238,9 +238,9 @@ export default function DataTable<T extends Record<string, any>>({
               {activeFilterCount > 0 && (
                 <button
                   onClick={clearFilters}
-                  className="flex items-center gap-1 px-3 py-2 text-sm text-gray-600 hover:text-gray-900"
+                  className="flex items-center gap-1 px-3 py-2 text-sm text-slate-600 hover:text-slate-900"
                 >
-                  <XMarkIcon className="w-4 h-4" />
+                  <XMarkIcon className="h-4 w-4" />
                   Clear
                 </button>
               )}
@@ -250,21 +250,21 @@ export default function DataTable<T extends Record<string, any>>({
 
         {/* Filter Panel */}
         {showFilters && filters.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-gray-200">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filters.map(filter => (
-                <div key={filter.key}>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+          <div className="mt-4 border-t border-slate-200 pt-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filters.map((filter) => (
+                <div key={filter.key} className="min-w-0">
+                  <label className="mb-1 block break-words text-sm font-medium text-slate-700">
                     {filter.label}
                   </label>
                   {filter.type === 'select' && filter.options ? (
                     <select
                       value={activeFilters[filter.key] || ''}
                       onChange={(e) => handleFilterChange(filter.key, e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     >
                       <option value="">All</option>
-                      {filter.options.map(option => (
+                      {filter.options.map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>
@@ -275,7 +275,7 @@ export default function DataTable<T extends Record<string, any>>({
                       type="date"
                       value={activeFilters[filter.key] || ''}
                       onChange={(e) => handleFilterChange(filter.key, e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     />
                   ) : (
                     <input
@@ -283,7 +283,7 @@ export default function DataTable<T extends Record<string, any>>({
                       value={activeFilters[filter.key] || ''}
                       onChange={(e) => handleFilterChange(filter.key, e.target.value)}
                       placeholder={`Filter by ${filter.label.toLowerCase()}...`}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     />
                   )}
                 </div>
@@ -295,63 +295,76 @@ export default function DataTable<T extends Record<string, any>>({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="min-w-full table-fixed divide-y divide-gray-200">
-          <thead className="bg-gray-50 sticky top-0">
+        <table className="min-w-full divide-y divide-slate-200">
+          <thead className="sticky top-0 bg-slate-50">
             <tr>
-              {columns.map(column => (
+              {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={`px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${
-                    column.sortable ? 'cursor-pointer hover:bg-gray-100' : ''
+                  className={`px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-slate-500 lg:px-4 ${
+                    column.sortable ? 'cursor-pointer hover:bg-slate-100' : ''
                   } ${column.headerClassName || ''}`}
-                  style={{ width: column.width }}
+                  style={column.width ? { width: column.width, minWidth: column.width } : undefined}
                   onClick={() => column.sortable && handleSort(column.key)}
                 >
-                  <div className="flex items-center gap-2">
-                    {column.label}
+                  <div className="flex min-w-0 items-center gap-2 break-words">
+                    <span className="min-w-0 break-words">{column.label}</span>
                     {column.sortable && sortColumn === column.key && (
                       sortDirection === 'asc' ? (
-                        <ArrowUpIcon className="w-4 h-4" />
+                        <ArrowUpIcon className="h-4 w-4 shrink-0" />
                       ) : sortDirection === 'desc' ? (
-                        <ArrowDownIcon className="w-4 h-4" />
+                        <ArrowDownIcon className="h-4 w-4 shrink-0" />
                       ) : null
                     )}
                   </div>
                 </th>
               ))}
-              {actions && <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
+              {actions && (
+                <th
+                  scope="col"
+                  className="whitespace-nowrap px-3 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-slate-500 lg:px-4"
+                >
+                  Actions
+                </th>
+              )}
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="divide-y divide-slate-200 bg-white">
             {paginatedData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (actions ? 1 : 0)} className="px-6 py-12 text-center">
-                  <div className="text-gray-500">
-                    {emptyMessage}
-                  </div>
+                <td
+                  colSpan={columns.length + (actions ? 1 : 0)}
+                  className="px-6 py-12 text-center"
+                >
+                  <div className="break-words text-slate-500">{emptyMessage}</div>
                 </td>
               </tr>
             ) : (
               paginatedData.map((item, index) => (
                 <tr
                   key={index}
-                  className={`hover:bg-gray-50 ${onRowClick ? 'cursor-pointer' : ''}`}
+                  className={`transition-colors duration-200 hover:bg-indigo-50/40 ${onRowClick ? 'cursor-pointer' : ''}`}
                   onClick={() => onRowClick && onRowClick(item)}
                 >
-                  {columns.map(column => (
+                  {columns.map((column) => (
                     <td
                       key={column.key}
-                      className={`px-6 py-4 text-sm text-gray-900 align-top ${
-                        column.cellClassName || 'whitespace-normal break-words'
+                      className={`px-3 py-3 align-middle text-sm text-slate-900 lg:px-4 ${
+                        column.cellClassName || 'min-w-0 whitespace-normal break-words'
                       }`}
                     >
                       {column.render ? column.render(item) : String(item[column.key] || '')}
                     </td>
                   ))}
                   {actions && (
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium" onClick={(e) => e.stopPropagation()}>
-                      {actions(item)}
+                    <td
+                      className="whitespace-nowrap px-3 py-3 align-middle text-right text-sm font-medium lg:px-4"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex flex-nowrap items-center justify-end gap-2">
+                        {actions(item)}
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -362,20 +375,20 @@ export default function DataTable<T extends Record<string, any>>({
       </div>
 
       {/* Pagination */}
-      <div className="px-4 py-3 border-t border-gray-200 bg-gray-50 sm:px-6">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-sm text-gray-700">
+      <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
+        <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="break-words text-sm text-slate-700">
             Showing <span className="font-medium">{startIndex + 1}</span> to{' '}
             <span className="font-medium">{Math.min(endIndex, sortedData.length)}</span> of{' '}
             <span className="font-medium">{sortedData.length}</span> results
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
               disabled={currentPage === 1}
-              className="px-3 py-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+              className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ChevronLeftIcon className="w-5 h-5" />
+              <ChevronLeftIcon className="h-5 w-5" />
             </button>
             <div className="flex items-center gap-1">
               {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -393,10 +406,10 @@ export default function DataTable<T extends Record<string, any>>({
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`px-3 py-2 border rounded-lg ${
+                    className={`rounded-lg border px-3 py-2 ${
                       currentPage === pageNum
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'border-gray-300 hover:bg-gray-50'
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-300 hover:bg-white'
                     }`}
                   >
                     {pageNum}
@@ -405,11 +418,11 @@ export default function DataTable<T extends Record<string, any>>({
               })}
             </div>
             <button
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
               disabled={currentPage === totalPages}
-              className="px-3 py-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+              className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ChevronRightIcon className="w-5 h-5" />
+              <ChevronRightIcon className="h-5 w-5" />
             </button>
             <select
               value={pageSize}
@@ -417,7 +430,7 @@ export default function DataTable<T extends Record<string, any>>({
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="ml-2 px-3 py-2 border border-gray-300 rounded-lg"
+              className="ml-2 rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="10">10</option>
               <option value="25">25</option>

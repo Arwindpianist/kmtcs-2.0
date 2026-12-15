@@ -3,6 +3,15 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import DataTable from '@/app/components/admin/DataTable';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminSecondaryButton,
+  AdminWrapText,
+  adminFieldClass,
+} from '@/app/components/admin/AdminUI';
 
 type SubmissionType = 'general' | 'training_enquiry' | 'referral_application';
 
@@ -27,10 +36,17 @@ const typeLabels: Record<SubmissionType, string> = {
   referral_application: 'Referral application',
 };
 
-const typeStyles: Record<SubmissionType, string> = {
-  general: 'bg-gray-100 text-gray-700',
-  training_enquiry: 'bg-blue-100 text-blue-800',
-  referral_application: 'bg-purple-100 text-purple-800',
+const typeBadgeTone: Record<SubmissionType, 'slate' | 'sky' | 'purple'> = {
+  general: 'slate',
+  training_enquiry: 'sky',
+  referral_application: 'purple',
+};
+
+const statusBadgeTone: Record<ContactSubmission['status'], 'emerald' | 'amber' | 'indigo' | 'slate'> = {
+  new: 'emerald',
+  in_progress: 'amber',
+  completed: 'indigo',
+  archived: 'slate',
 };
 
 export default function ContactsManagement() {
@@ -114,23 +130,13 @@ export default function ContactsManagement() {
   }
 
   const getStatusBadge = (status: ContactSubmission['status']) => {
-    const styles = {
-      new: 'bg-green-100 text-green-800',
-      in_progress: 'bg-yellow-100 text-yellow-800',
-      completed: 'bg-blue-100 text-blue-800',
-      archived: 'bg-gray-100 text-gray-800',
-    };
     const labels = {
       new: 'New',
       in_progress: 'In Progress',
       completed: 'Completed',
       archived: 'Archived',
     };
-    return (
-      <span className={`text-sm rounded-full px-3 py-1 font-medium ${styles[status]}`}>
-        {labels[status]}
-      </span>
-    );
+    return <AdminBadge tone={statusBadgeTone[status]}>{labels[status]}</AdminBadge>;
   };
 
   const resolveType = (item: ContactSubmission): SubmissionType =>
@@ -156,18 +162,20 @@ export default function ContactsManagement() {
       key: 'submission_type',
       label: 'Type',
       sortable: true,
+      width: '1%',
+      cellClassName: 'whitespace-nowrap',
       render: (item: ContactSubmission) => {
         const type = resolveType(item);
         return (
-          <div>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${typeStyles[type]}`}>
-              {typeLabels[type]}
-            </span>
+          <div className="space-y-1">
+            <AdminBadge tone={typeBadgeTone[type]}>{typeLabels[type]}</AdminBadge>
             {item.training_title ? (
-              <p className="mt-1 text-xs text-gray-500 line-clamp-1">{item.training_title}</p>
+              <AdminWrapText lines={1} className="max-w-[10rem] text-xs text-gray-500">
+                {item.training_title}
+              </AdminWrapText>
             ) : null}
             {item.referral_code ? (
-              <p className="mt-1 text-xs text-indigo-600">ref: {item.referral_code}</p>
+              <p className="text-xs text-indigo-600">ref: {item.referral_code}</p>
             ) : null}
           </div>
         );
@@ -178,7 +186,9 @@ export default function ContactsManagement() {
       label: 'Message',
       sortable: false,
       render: (item: ContactSubmission) => (
-        <div className="text-sm text-gray-900 line-clamp-2 max-w-md">{item.message}</div>
+        <AdminWrapText lines={2} className="max-w-md text-sm text-gray-900">
+          {item.message}
+        </AdminWrapText>
       ),
     },
     {
@@ -198,6 +208,8 @@ export default function ContactsManagement() {
       key: 'status',
       label: 'Status',
       sortable: true,
+      width: '1%',
+      cellClassName: 'whitespace-nowrap',
       render: (item: ContactSubmission) => getStatusBadge(item.status),
     },
   ];
@@ -232,28 +244,18 @@ export default function ContactsManagement() {
   ];
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      <div>
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="flex justify-between items-center mb-6 lg:mb-8">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">Contact Submissions</h1>
-              <p className="text-gray-600">
-                Filter by training enquiries or referral applications for faster follow-up.
-              </p>
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Contact Submissions"
+        description="Filter by training enquiries or referral applications for faster follow-up."
+        actions={
+          submissions.length > 0 ? (
+            <div className="text-sm text-slate-600">
+              Total: <span className="font-semibold">{submissions.length}</span>
             </div>
-            {submissions.length > 0 && (
-              <div className="text-sm text-gray-600">
-                Total: <span className="font-semibold">{submissions.length}</span>
-              </div>
-            )}
-          </div>
-        </motion.div>
-      </div>
+          ) : null
+        }
+      />
 
       {error && (
         <div className="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
@@ -286,14 +288,14 @@ export default function ContactsManagement() {
               emptyMessage="No contact submissions found"
               onRowClick={(item) => setSelectedSubmission(item)}
               actions={(item) => (
-                <div className="flex items-center gap-2">
+                <>
                   <select
                     value={item.status}
                     onChange={(e) => {
                       e.stopPropagation();
                       handleStatusChange(item.id, e.target.value as ContactSubmission['status']);
                     }}
-                    className={`text-xs rounded-full px-2 py-1 font-medium border-0 cursor-pointer ${
+                    className={`shrink-0 cursor-pointer rounded-md border-0 px-2 py-1 text-xs font-medium ${
                       item.status === 'new'
                         ? 'bg-green-100 text-green-800'
                         : item.status === 'in_progress'
@@ -309,16 +311,10 @@ export default function ContactsManagement() {
                     <option value="completed">Completed</option>
                     <option value="archived">Archived</option>
                   </select>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(item.id);
-                    }}
-                    className="text-red-600 hover:text-red-800 px-3 py-1 rounded border border-red-600 hover:bg-red-50 transition-colors text-xs"
-                  >
+                  <AdminActionButton tone="danger" onClick={() => handleDelete(item.id)}>
                     Delete
-                  </button>
-                </div>
+                  </AdminActionButton>
+                </>
               )}
             />
           </motion.div>
@@ -335,20 +331,15 @@ export default function ContactsManagement() {
               <div className="space-y-6">
               <div className="flex justify-between items-start">
                 <h2 className="text-2xl font-semibold">Submission Details</h2>
-                <button
-                  onClick={() => setSelectedSubmission(null)}
-                  className="text-gray-500 hover:text-gray-800 text-2xl leading-none p-1 hover:bg-gray-100 rounded"
-                >
-                  &times;
-                </button>
+                <AdminSecondaryButton type="button" onClick={() => setSelectedSubmission(null)} className="!px-2 !py-1">
+                  Close
+                </AdminSecondaryButton>
               </div>
               <div>
                 <h3 className="text-sm font-medium text-gray-500 mb-2">Type</h3>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${typeStyles[resolveType(selectedSubmission)]}`}
-                >
+                <AdminBadge tone={typeBadgeTone[resolveType(selectedSubmission)]}>
                   {typeLabels[resolveType(selectedSubmission)]}
-                </span>
+                </AdminBadge>
               </div>
               <div>
                 <h3 className="text-sm font-medium text-gray-500 mb-2">Contact Information</h3>
@@ -389,7 +380,7 @@ export default function ContactsManagement() {
                       e.target.value as ContactSubmission['status']
                     )
                   }
-                  className="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className={adminFieldClass}
                 >
                   <option value="new">New</option>
                   <option value="in_progress">In Progress</option>
@@ -414,6 +405,6 @@ export default function ContactsManagement() {
           </div>
         )}
       </div>
-    </div>
+    </AdminPageShell>
   );
 }

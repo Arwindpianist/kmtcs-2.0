@@ -6,6 +6,15 @@ import type { DateRange } from 'react-day-picker';
 import { CalendarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import DataTable from '@/app/components/admin/DataTable';
+import {
+  AdminActionButton,
+  AdminBadge,
+  AdminPageHeader,
+  AdminPageShell,
+  AdminPrimaryButton,
+  AdminSecondaryButton,
+  AdminWrapText,
+} from '@/app/components/admin/AdminUI';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
 import { Button } from '@/app/components/ui/button';
@@ -965,39 +974,34 @@ export default function AdminCalendarPage() {
   if (loading) return <AdminTablePageSkeleton />;
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      <div className="mb-6 lg:mb-8">
-        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-2">Calendar Management</h1>
-              <p className="text-gray-600">
-                Search a training to auto-fill and schedule one or multiple sessions with shared brochure details.
-              </p>
-            </div>
-            <button
+    <AdminPageShell>
+      <AdminPageHeader
+        title="Calendar Management"
+        description="Search a training to auto-fill and schedule one or multiple sessions with shared brochure details."
+        actions={
+          <>
+            <AdminPrimaryButton
               onClick={() => {
                 setShowBatchScheduler(false);
                 resetForm();
                 setShowForm(true);
               }}
-              className="mt-4 lg:mt-0 bg-indigo-600 text-white px-4 lg:px-6 py-2 lg:py-3 rounded-lg hover:bg-indigo-700 transition-colors font-medium text-sm lg:text-base"
             >
               Add Calendar Event
-            </button>
-            <button
+            </AdminPrimaryButton>
+            <AdminSecondaryButton
+              className="border-indigo-300 text-indigo-700 hover:bg-indigo-50"
               onClick={() => {
                 setShowForm(false);
                 resetBatchScheduler();
                 setShowBatchScheduler(true);
               }}
-              className="mt-2 lg:mt-0 lg:ml-3 border border-indigo-600 text-indigo-700 px-4 lg:px-6 py-2 lg:py-3 rounded-lg hover:bg-indigo-50 transition-colors font-medium text-sm lg:text-base"
             >
               Batch Schedule Training
-            </button>
-          </div>
-        </motion.div>
-      </div>
+            </AdminSecondaryButton>
+          </>
+        }
+      />
 
       {showForm ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 lg:p-8 mb-6 lg:mb-8">
@@ -1017,14 +1021,14 @@ export default function AdminCalendarPage() {
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <h3 className="font-semibold text-slate-900">Training Lookup and Auto-Fill</h3>
-                <button
+                <AdminSecondaryButton
                   type="button"
                   onClick={handleLegacyBrochureMigration}
                   disabled={migratingLegacyBrochures}
-                  className="inline-flex items-center justify-center rounded-lg border border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-60"
+                  className="!px-3 !py-1.5 text-xs border-indigo-300 text-indigo-700 hover:bg-indigo-50"
                 >
                   {migratingLegacyBrochures ? 'Importing Legacy Brochures...' : 'Import Legacy Supabase Brochures'}
-                </button>
+                </AdminSecondaryButton>
               </div>
               <p className="text-xs text-gray-500">
                 Brochures found for selected training are auto-attached below. You can add more PDFs or remove any before saving.
@@ -1047,7 +1051,7 @@ export default function AdminCalendarPage() {
                         className="w-full text-left px-3 py-2 hover:bg-indigo-50 border-b border-gray-100 last:border-b-0"
                         onClick={() => applyTrainingToForm(training)}
                       >
-                        <p className="font-medium text-sm text-gray-900">{training.title}</p>
+                        <AdminWrapText className="font-medium text-sm text-gray-900">{training.title}</AdminWrapText>
                         <p className="text-xs text-gray-500">
                           {training.training_label} {training.duration ? `- ${training.duration}` : ''}
                         </p>
@@ -1331,24 +1335,19 @@ export default function AdminCalendarPage() {
             </div>
 
             <div className="flex justify-end gap-3">
-              <button
+              <AdminSecondaryButton
                 type="button"
                 onClick={() => {
                   setShowLocationSuggestions(false);
                   setShowForm(false);
                   resetForm();
                 }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-              >
+              </AdminSecondaryButton>
+              <AdminPrimaryButton type="submit" disabled={saving}>
                 {saving ? 'Saving...' : 'Save Event'}
-              </button>
+              </AdminPrimaryButton>
             </div>
           </form>
         </div>
@@ -1396,7 +1395,7 @@ export default function AdminCalendarPage() {
                         className="w-full text-left px-3 py-2 hover:bg-indigo-50 border-b border-gray-100 last:border-b-0"
                         onClick={() => applyTrainingToBatch(training)}
                       >
-                        <p className="font-medium text-sm text-gray-900">{training.title}</p>
+                        <AdminWrapText className="font-medium text-sm text-gray-900">{training.title}</AdminWrapText>
                         <p className="text-xs text-gray-500">
                           {training.training_label} {training.duration ? `- ${training.duration}` : ''}
                         </p>
@@ -1518,23 +1517,18 @@ export default function AdminCalendarPage() {
             </div>
 
             <div className="flex justify-end gap-3">
-              <button
+              <AdminSecondaryButton
                 type="button"
                 onClick={() => {
                   setShowBatchScheduler(false);
                   resetBatchScheduler();
                 }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-              >
+              </AdminSecondaryButton>
+              <AdminPrimaryButton type="submit" disabled={saving}>
                 {saving ? 'Scheduling...' : `Create ${batchSessions.length} Sessions`}
-              </button>
+              </AdminPrimaryButton>
             </div>
           </form>
         </div>
@@ -1553,8 +1547,12 @@ export default function AdminCalendarPage() {
                 width: '30%',
                 render: (event) => (
                   <div className="space-y-1">
-                    <div className="font-semibold text-gray-900">{event.title}</div>
-                    {event.description ? <p className="text-sm text-gray-500 line-clamp-2">{event.description}</p> : null}
+                    <AdminWrapText className="font-semibold text-gray-900">{event.title}</AdminWrapText>
+                    {event.description ? (
+                      <AdminWrapText lines={2} className="text-sm text-gray-500">
+                        {event.description}
+                      </AdminWrapText>
+                    ) : null}
                   </div>
                 ),
               },
@@ -1582,11 +1580,12 @@ export default function AdminCalendarPage() {
                 key: 'status',
                 label: 'Status',
                 sortable: true,
-                width: '10%',
+                width: '1%',
+                cellClassName: 'whitespace-nowrap',
                 render: (event) => (
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${event.status ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                  <AdminBadge tone={event.status ? 'emerald' : 'rose'}>
                     {event.status ? 'Active' : 'Inactive'}
-                  </span>
+                  </AdminBadge>
                 ),
               },
             ]}
@@ -1602,26 +1601,20 @@ export default function AdminCalendarPage() {
               },
             ]}
             actions={(event) => (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleEdit(event)}
-                  className="text-indigo-600 hover:text-indigo-800 px-2 py-1 border border-indigo-600 rounded text-xs"
-                >
+              <>
+                <AdminActionButton tone="primary" onClick={() => handleEdit(event)}>
                   Edit
-                </button>
-                <button
-                  onClick={() => handleDelete(event.id || '')}
-                  className="text-red-600 hover:text-red-800 px-2 py-1 border border-red-600 rounded text-xs"
-                >
+                </AdminActionButton>
+                <AdminActionButton tone="danger" onClick={() => handleDelete(event.id || '')}>
                   Delete
-                </button>
-              </div>
+                </AdminActionButton>
+              </>
             )}
             onRowClick={handleEdit}
             emptyMessage="No calendar events found. Add your first event to start managing the training calendar."
           />
         </motion.div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

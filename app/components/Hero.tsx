@@ -14,66 +14,67 @@ const certifications = [
   { name: 'SSM', logo: '/kmtcs-certs/ssm.svg' },
 ]
 
+const spring = { type: 'spring' as const, stiffness: 380, damping: 28 }
+
 const Hero = () => {
   return (
-    <section className="relative bg-gradient-to-b from-blue-50 to-blue-100 py-32 text-center overflow-hidden">
+    <section className="relative overflow-hidden bg-gradient-to-b from-blue-50 to-blue-100 py-28 text-center md:py-32">
       <BackgroundLines />
-      <div className="container mx-auto px-4 relative z-10">
+      <div className="container relative z-10 mx-auto px-4">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
+          transition={{ ...spring, delay: 0.05 }}
         >
-          <h1 className="text-5xl md:text-7xl font-extrabold text-gray-900 leading-tight mb-6 tracking-tight">
+          <h1 className="mb-6 text-5xl font-extrabold leading-tight tracking-tight text-gray-900 md:text-7xl">
             Welcome to <span className="text-blue-600">KM Training &amp; Consulting Services</span>
           </h1>
-          <p className="mt-8 text-xl md:text-2xl text-gray-700 max-w-3xl mx-auto leading-relaxed font-light">
+          <p className="mx-auto mt-8 max-w-3xl text-xl font-light leading-relaxed text-gray-700 md:text-2xl">
             Your trusted partner for Engineering, Management, and IT training. We are an accredited provider registered with SSM, MOF, and HRDCorp.
           </p>
         </motion.div>
-        
-        <div className="mt-16">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-          >
-            <Button 
-              asChild
-              size="lg"
-              className="text-lg md:text-xl px-10 py-6 shadow-xl hover:shadow-2xl transition-all duration-300"
-            >
-              <Link href="/services">
-                Explore Our Services
-              </Link>
-            </Button>
-          </motion.div>
-        </div>
 
-        <div className="mt-16">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
+        <motion.div
+          className="mt-14"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...spring, delay: 0.15 }}
+        >
+          <Button
+            asChild
+            size="lg"
+            className="rounded-xl px-10 py-6 text-lg shadow-xl transition-all duration-300 hover:shadow-2xl md:text-xl"
           >
-          <h3 className="text-sm font-bold text-gray-500 tracking-wider uppercase mb-4">
+            <Link href="/services">Explore Our Services</Link>
+          </Button>
+        </motion.div>
+
+        <motion.div
+          className="mt-14"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...spring, delay: 0.28 }}
+        >
+          <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-gray-500">
             Our Certifications
           </h3>
-          <div className="flex justify-center items-center space-x-8">
-            {certifications.map(cert => (
-              <div key={cert.name} className="relative h-16 w-32 grayscale hover:grayscale-0 transition-all duration-300">
+          <div className="flex flex-wrap items-center justify-center gap-6 md:gap-8">
+            {certifications.map((cert) => (
+              <div
+                key={cert.name}
+                className="relative h-14 w-28 grayscale transition-all duration-300 hover:grayscale-0 md:h-16 md:w-32"
+                title={cert.name}
+              >
                 <Image
                   src={cert.logo}
                   alt={cert.name}
                   fill
                   className="object-contain"
-                  title={cert.name}
                 />
               </div>
             ))}
           </div>
-          </motion.div>
-        </div>
+        </motion.div>
       </div>
     </section>
   )
