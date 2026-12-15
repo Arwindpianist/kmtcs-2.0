@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useCallback, useEffect, useRef } from "react"
 import { motion } from "motion/react"
 import Link from "next/link"
 import { cn } from "@/app/lib/utils"
@@ -13,6 +13,8 @@ const transition = {
   restDelta: 0.001,
   restSpeed: 0.001,
 }
+
+const CLOSE_DELAY_MS = 180
 
 export const MenuItem = ({
   setActive,
@@ -45,7 +47,8 @@ export const MenuItem = ({
           transition={transition}
         >
           {active === item && (
-            <div className="absolute left-1/2 top-[calc(100%_+_0.75rem)] z-50 -translate-x-1/2 pt-2">
+            /* pt-* fills the visual offset so the pointer never leaves the open item */
+            <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-3">
               <motion.div
                 transition={transition}
                 layoutId="active"
@@ -72,9 +75,29 @@ export const Menu = ({
   children: React.ReactNode
   className?: string
 }) => {
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  const scheduleClose = useCallback(() => {
+    clearCloseTimer()
+    closeTimerRef.current = setTimeout(() => {
+      setActive(null)
+      closeTimerRef.current = null
+    }, CLOSE_DELAY_MS)
+  }, [clearCloseTimer, setActive])
+
+  useEffect(() => () => clearCloseTimer(), [clearCloseTimer])
+
   return (
     <nav
-      onMouseLeave={() => setActive(null)}
+      onMouseEnter={clearCloseTimer}
+      onMouseLeave={scheduleClose}
       className={cn(
         "relative flex items-center justify-center gap-x-6 bg-transparent",
         className
