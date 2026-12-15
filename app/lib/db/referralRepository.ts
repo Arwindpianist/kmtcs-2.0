@@ -2,6 +2,8 @@ import { runNeonQuery } from '@/app/lib/db/neon';
 
 export type ReferralPartnerStatus = 'pending' | 'approved' | 'rejected' | 'inactive';
 
+export type IntlCurrency = 'usd' | 'myr';
+
 export interface ReferralPartnerRecord {
   id: string;
   company_name: string;
@@ -13,6 +15,11 @@ export interface ReferralPartnerRecord {
   website: string | null;
   notes: string | null;
   status: ReferralPartnerStatus;
+  enable_local_links: boolean;
+  enable_international_links: boolean;
+  intl_duration_days: number;
+  intl_price: number | null;
+  intl_currency: IntlCurrency;
   created_at: string;
   updated_at: string;
 }
@@ -27,6 +34,11 @@ export type ReferralPartnerCreateInput = {
   slug?: string;
   referral_code?: string;
   status?: ReferralPartnerStatus;
+  enable_local_links?: boolean;
+  enable_international_links?: boolean;
+  intl_duration_days?: number;
+  intl_price?: number | null;
+  intl_currency?: IntlCurrency;
 };
 
 let referralSchemaReady = false;
@@ -53,6 +65,11 @@ export function generateReferralCode(companyName: string): string {
   return `${base || 'REF'}${suffix}`.slice(0, 12);
 }
 
+export function normalizeIntlCurrency(value: unknown): IntlCurrency {
+  const raw = String(value || 'usd').trim().toLowerCase();
+  return raw === 'myr' ? 'myr' : 'usd';
+}
+
 export async function ensureReferralSchema() {
   if (referralSchemaReady) return;
 
@@ -75,6 +92,14 @@ export async function ensureReferralSchema() {
     )
   `);
   await runNeonQuery(`
+    ALTER TABLE referral_partners
+      ADD COLUMN IF NOT EXISTS enable_local_links BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS enable_international_links BOOLEAN NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS intl_duration_days INTEGER NOT NULL DEFAULT 5,
+      ADD COLUMN IF NOT EXISTS intl_price NUMERIC,
+      ADD COLUMN IF NOT EXISTS intl_currency TEXT NOT NULL DEFAULT 'usd'
+  `);
+  await runNeonQuery(`
     CREATE INDEX IF NOT EXISTS idx_referral_partners_status_created
       ON referral_partners (status, created_at DESC)
   `);
@@ -84,6 +109,20 @@ export async function ensureReferralSchema() {
   `);
 
   referralSchemaReady = true;
+}
+
+function mapPartnerRow(row: ReferralPartnerRecord): ReferralPartnerRecord {
+  return {
+    ...row,
+    enable_local_links: Boolean(row.enable_local_links),
+    enable_international_links: Boolean(row.enable_international_links),
+    intl_duration_days: Number(row.intl_duration_days) || 5,
+    intl_price:
+      row.intl_price == null || row.intl_price === ('' as unknown)
+        ? null
+        : Number(row.intl_price),
+    intl_currency: normalizeIntlCurrency(row.intl_currency),
+  };
 }
 
 async function ensureUniqueSlug(baseSlug: string, excludeId?: string): Promise<string> {
@@ -137,11 +176,21 @@ export async function createReferralPartner(input: ReferralPartnerCreateInput) {
     (input.referral_code || generateReferralCode(companyName)).toUpperCase()
   );
 
+  const enableLocal = input.enable_local_links ?? false;
+  const enableIntl = input.enable_international_links ?? true;
+  const durationDays = Math.min(10, Math.max(3, Number(input.intl_duration_days) || 5));
+  const intlCurrency = normalizeIntlCurrency(input.intl_currency);
+  const intlPrice =
+    input.intl_price == null || Number.isNaN(Number(input.intl_price))
+      ? null
+      : Number(input.intl_price);
+
   const result = await runNeonQuery<ReferralPartnerRecord>(
     `
     INSERT INTO referral_partners (
-      company_name, slug, referral_code, contact_name, email, phone, website, notes, status
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      company_name, slug, referral_code, contact_name, email, phone, website, notes, status,
+      enable_local_links, enable_international_links, intl_duration_days, intl_price, intl_currency
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
     RETURNING *
     `,
     [
@@ -154,10 +203,15 @@ export async function createReferralPartner(input: ReferralPartnerCreateInput) {
       input.website?.trim() || null,
       input.notes?.trim() || null,
       input.status || 'pending',
+      enableLocal,
+      enableIntl,
+      durationDays,
+      intlPrice,
+      intlCurrency,
     ]
   );
 
-  return result.rows[0];
+  return mapPartnerRow(result.rows[0]);
 }
 
 export async function listReferralPartners(params: {
@@ -198,7 +252,7 @@ export async function listReferralPartners(params: {
   }
 
   const result = await runNeonQuery<ReferralPartnerRecord>(sql, values);
-  return result.rows;
+  return result.rows.map(mapPartnerRow);
 }
 
 export async function getReferralPartnerBySlug(slug: string) {
@@ -207,7 +261,7 @@ export async function getReferralPartnerBySlug(slug: string) {
     `SELECT * FROM referral_partners WHERE slug = $1 LIMIT 1`,
     [slug]
   );
-  return result.rows[0] ?? null;
+  return result.rows[0] ? mapPartnerRow(result.rows[0]) : null;
 }
 
 export async function getReferralPartnerByCode(code: string) {
@@ -216,7 +270,7 @@ export async function getReferralPartnerByCode(code: string) {
     `SELECT * FROM referral_partners WHERE UPPER(referral_code) = UPPER($1) LIMIT 1`,
     [code]
   );
-  return result.rows[0] ?? null;
+  return result.rows[0] ? mapPartnerRow(result.rows[0]) : null;
 }
 
 export async function getReferralPartnerById(id: string) {
@@ -225,7 +279,7 @@ export async function getReferralPartnerById(id: string) {
     `SELECT * FROM referral_partners WHERE id = $1 LIMIT 1`,
     [id]
   );
-  return result.rows[0] ?? null;
+  return result.rows[0] ? mapPartnerRow(result.rows[0]) : null;
 }
 
 export async function updateReferralPartner(
@@ -240,6 +294,11 @@ export async function updateReferralPartner(
     website: string | null;
     notes: string | null;
     status: ReferralPartnerStatus;
+    enable_local_links: boolean;
+    enable_international_links: boolean;
+    intl_duration_days: number;
+    intl_price: number | null;
+    intl_currency: IntlCurrency;
   }>
 ) {
   await ensureReferralSchema();
@@ -250,14 +309,40 @@ export async function updateReferralPartner(
   let nextSlug = existing.slug;
   if (patch.slug !== undefined) {
     nextSlug = await ensureUniqueSlug(slugifyCompany(patch.slug), id);
-  } else if (patch.company_name && existing.status === 'pending') {
-    // keep existing slug unless explicitly changed
   }
 
   let nextCode = existing.referral_code;
   if (patch.referral_code !== undefined) {
     nextCode = await ensureUniqueReferralCode(patch.referral_code.toUpperCase(), id);
   }
+
+  const nextEnableLocal =
+    patch.enable_local_links !== undefined ? Boolean(patch.enable_local_links) : existing.enable_local_links;
+  const nextEnableIntl =
+    patch.enable_international_links !== undefined
+      ? Boolean(patch.enable_international_links)
+      : existing.enable_international_links;
+
+  if (!nextEnableLocal && !nextEnableIntl) {
+    throw new Error('At least one of local or international links must be enabled');
+  }
+
+  const nextDuration =
+    patch.intl_duration_days !== undefined
+      ? Math.min(10, Math.max(3, Number(patch.intl_duration_days) || 5))
+      : existing.intl_duration_days;
+
+  const nextCurrency =
+    patch.intl_currency !== undefined
+      ? normalizeIntlCurrency(patch.intl_currency)
+      : existing.intl_currency;
+
+  const nextPrice =
+    patch.intl_price !== undefined
+      ? patch.intl_price == null || Number.isNaN(Number(patch.intl_price))
+        ? null
+        : Number(patch.intl_price)
+      : existing.intl_price;
 
   const result = await runNeonQuery<ReferralPartnerRecord>(
     `
@@ -271,8 +356,13 @@ export async function updateReferralPartner(
       website = CASE WHEN $8::boolean THEN $9 ELSE website END,
       notes = CASE WHEN $10::boolean THEN $11 ELSE notes END,
       status = COALESCE($12, status),
+      enable_local_links = $13,
+      enable_international_links = $14,
+      intl_duration_days = $15,
+      intl_price = $16,
+      intl_currency = $17,
       updated_at = NOW()
-    WHERE id = $13
+    WHERE id = $18
     RETURNING *
     `,
     [
@@ -288,11 +378,16 @@ export async function updateReferralPartner(
       patch.notes !== undefined,
       patch.notes === undefined ? null : patch.notes?.trim() || null,
       patch.status ?? null,
+      nextEnableLocal,
+      nextEnableIntl,
+      nextDuration,
+      nextPrice,
+      nextCurrency,
       id,
     ]
   );
 
-  return result.rows[0] ?? null;
+  return result.rows[0] ? mapPartnerRow(result.rows[0]) : null;
 }
 
 export async function getReferralPartnerCounts() {

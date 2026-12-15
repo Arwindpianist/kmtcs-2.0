@@ -4,6 +4,7 @@ import {
   ensureReferralSchema,
   getReferralPartnerCounts,
   listReferralPartners,
+  normalizeIntlCurrency,
   updateReferralPartner,
   type ReferralPartnerStatus,
 } from '@/app/lib/db/referralRepository';
@@ -15,6 +16,20 @@ const VALID_STATUSES = new Set<ReferralPartnerStatus>([
   'rejected',
   'inactive',
 ]);
+
+function parseOptionalBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return undefined;
+}
+
+function parseOptionalPrice(value: unknown): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -71,12 +86,18 @@ export async function POST(request: NextRequest) {
       slug: slug || undefined,
       referral_code: referralCode || undefined,
       status,
+      enable_local_links: parseOptionalBoolean(body.enable_local_links) ?? false,
+      enable_international_links: parseOptionalBoolean(body.enable_international_links) ?? true,
+      intl_duration_days: body.intl_duration_days,
+      intl_price: parseOptionalPrice(body.intl_price) ?? null,
+      intl_currency: normalizeIntlCurrency(body.intl_currency),
     });
 
     return NextResponse.json({ data }, { status: 201 });
   } catch (error) {
     serverLogger.error('Admin referral partners POST error:', error);
-    return NextResponse.json({ error: 'Failed to create referral partner' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to create referral partner';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -105,6 +126,13 @@ export async function PATCH(request: NextRequest) {
       website: body.website,
       notes: body.notes,
       status,
+      enable_local_links: parseOptionalBoolean(body.enable_local_links),
+      enable_international_links: parseOptionalBoolean(body.enable_international_links),
+      intl_duration_days:
+        body.intl_duration_days !== undefined ? Number(body.intl_duration_days) : undefined,
+      intl_price: parseOptionalPrice(body.intl_price),
+      intl_currency:
+        body.intl_currency !== undefined ? normalizeIntlCurrency(body.intl_currency) : undefined,
     });
 
     if (!data) {
@@ -114,6 +142,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ data });
   } catch (error) {
     serverLogger.error('Admin referral partners PATCH error:', error);
-    return NextResponse.json({ error: 'Failed to update referral partner' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Failed to update referral partner';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

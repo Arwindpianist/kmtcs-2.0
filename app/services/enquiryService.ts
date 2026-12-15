@@ -5,12 +5,27 @@ export interface EnquiryPayload {
   phone: string;
   message: string;
   status: 'new' | 'in_progress' | 'completed' | 'cancelled' | 'archived';
-  submission_type?: 'general' | 'training_enquiry' | 'referral_application';
+  submission_type?:
+    | 'general'
+    | 'training_enquiry'
+    | 'referral_application'
+    | 'proforma_request'
+    | 'payment'
+    | 'custom_training';
   referral_code?: string | null;
   referral_partner_id?: string | null;
   training_table?: 'technical_trainings' | 'non_technical_trainings' | null;
   training_id?: string | null;
   training_title?: string | null;
+  hr_name?: string | null;
+  hr_email?: string | null;
+  hr_phone?: string | null;
+  country?: string | null;
+  nationality?: string | null;
+  locality_mode?: 'local' | 'international' | null;
+  pax?: number | null;
+  commission_status?: 'commission_pending' | 'commission_ready' | null;
+  require_hr?: boolean;
 }
 
 export async function createEnquiry(enquiry: EnquiryPayload) {
@@ -51,4 +66,12 @@ export function readReferralCodeFromLocation(): string | null {
   } catch {
     return null;
   }
+}
+
+export function readLocalityModeFromLocation(): 'local' | 'international' {
+  if (typeof window === 'undefined') return 'local';
+  const params = new URLSearchParams(window.location.search);
+  const mode = (params.get('mode') || '').toLowerCase();
+  if (mode === 'intl' || mode === 'international' || mode === 'i') return 'international';
+  return 'local';
 }

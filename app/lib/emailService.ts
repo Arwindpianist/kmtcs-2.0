@@ -160,6 +160,93 @@ Submitted at: ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpu
   }
 } 
 
+export async function sendHrProformaEmail({
+  hrEmail,
+  customerEmail,
+  customerName,
+  company,
+  trainingTitle,
+  amountLabel,
+  pax,
+  durationLabel,
+  referralCode,
+  pdfBuffer,
+  pdfFileName,
+}: {
+  hrEmail: string;
+  customerEmail: string;
+  customerName: string;
+  company?: string | null;
+  trainingTitle: string;
+  amountLabel: string;
+  pax: number;
+  durationLabel: string;
+  referralCode?: string | null;
+  pdfBuffer: Buffer;
+  pdfFileName: string;
+}) {
+  let transporter;
+  try {
+    transporter = await createVerifiedTransporter();
+  } catch (error) {
+    console.error('SMTP unavailable for HR proforma email:', error);
+    throw new Error('Email service unavailable');
+  }
+
+  const fromEmail = process.env.ZOHO_EMAIL || 'info@kmtcs.com.my';
+
+  await transporter.sendMail({
+    from: fromEmail,
+    to: hrEmail,
+    cc: customerEmail,
+    subject: `Proforma Invoice — ${trainingTitle} (${customerName})`,
+    text: [
+      `Dear HR,`,
+      ``,
+      `Please find attached a proforma invoice for training enrolment.`,
+      ``,
+      `Participant: ${customerName}`,
+      company ? `Company: ${company}` : null,
+      `Training: ${trainingTitle}`,
+      `Duration: ${durationLabel}`,
+      `Pax: ${pax}`,
+      `Amount: ${amountLabel}`,
+      referralCode ? `Referral: ${referralCode}` : null,
+      ``,
+      `The participant (${customerEmail}) has been CC'd on this email.`,
+      ``,
+      `Regards,`,
+      `KMTCS`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto;">
+        <h2 style="color:#1e40af;">Proforma Invoice</h2>
+        <p>Please find attached a proforma invoice for training enrolment.</p>
+        <ul>
+          <li><strong>Participant:</strong> ${customerName}</li>
+          ${company ? `<li><strong>Company:</strong> ${company}</li>` : ''}
+          <li><strong>Training:</strong> ${trainingTitle}</li>
+          <li><strong>Duration:</strong> ${durationLabel}</li>
+          <li><strong>Pax:</strong> ${pax}</li>
+          <li><strong>Amount:</strong> ${amountLabel}</li>
+          ${referralCode ? `<li><strong>Referral:</strong> ${referralCode}</li>` : ''}
+        </ul>
+        <p>The participant (<a href="mailto:${customerEmail}">${customerEmail}</a>) has been CC'd for clarity.</p>
+        <p>Regards,<br/>KMTCS</p>
+      </div>
+    `,
+    attachments: [
+      {
+        filename: pdfFileName,
+        content: pdfBuffer,
+        contentType: 'application/pdf',
+      },
+    ],
+  });
+}
+
 export async function sendPasswordResetEmail({
   toEmail,
   resetUrl,

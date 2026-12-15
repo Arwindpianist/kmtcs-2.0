@@ -1,15 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createEnquiry, readReferralCodeFromLocation } from '@/app/services/enquiryService';
-import { logger } from '@/app/lib/logger';
+import Link from 'next/link';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/components/ui/select';
+  createEnquiry,
+  readLocalityModeFromLocation,
+  readReferralCodeFromLocation,
+} from '@/app/services/enquiryService';
+import { logger } from '@/app/lib/logger';
+import { buildPaymentPath, formatMoney } from '@/app/lib/trainingPresentation';
 
 interface TrainingCourse {
   id: string;
@@ -26,15 +25,17 @@ interface TrainingCourse {
   status: boolean;
 }
 
-function formatPrice(price: number | string | null | undefined) {
-  if (price == null || price === '') return null;
-  const value = Number(price);
-  if (!Number.isFinite(value)) return null;
-  return value.toFixed(2);
-}
+type PaymentContextState = {
+  unitAmount: number | null;
+  currency: string;
+  durationDays: number;
+  canPayNow: boolean;
+  partnerName?: string | null;
+};
+
+const TRAINING_TABLE = 'non_technical_trainings' as const;
 
 export default function NonTechnicalTrainingClient({ course }: { course: TrainingCourse }) {
-  const formattedPrice = formatPrice(course.price);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -46,11 +47,81 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [referralCode, setReferralCode] = useState<string | null>(null);
-  const [payCurrency, setPayCurrency] = useState<'myr' | 'usd'>('myr');
+  const [localityMode, setLocalityMode] = useState<'local' | 'international'>('local');
+  const [paymentContext, setPaymentContext] = useState<PaymentContextState | null>(null);
+  const [loadingPaymentContext, setLoadingPaymentContext] = useState(false);
+  const [intlLinkError, setIntlLinkError] = useState<string | null>(null);
+
+  const isLocal = localityMode === 'local';
+  const isIntl = localityMode === 'international';
+  const showHrdcorp = isLocal && Boolean(course.hrdcorp_approval_no?.trim());
+  const durationLabel = isLocal
+    ? '3 days'
+    : `${paymentContext?.durationDays ?? 5} day${(paymentContext?.durationDays ?? 5) === 1 ? '' : 's'}`;
 
   useEffect(() => {
     setReferralCode(readReferralCodeFromLocation());
+    setLocalityMode(readLocalityModeFromLocation());
   }, []);
+
+  useEffect(() => {
+    if (!isIntl || !referralCode) {
+      setPaymentContext(null);
+      setIntlLinkError(
+        isIntl && !referralCode ? 'This international training link is unavailable (referral code missing).' : null
+      );
+      setLoadingPaymentContext(false);
+      return;
+    }
+
+    let cancelled = false;
+    const load = async () => {
+      setLoadingPaymentContext(true);
+      setIntlLinkError(null);
+      try {
+        const res = await fetch(
+          `/api/payment-context?training_table=${encodeURIComponent(TRAINING_TABLE)}&training_id=${encodeURIComponent(course.id)}&ref=${encodeURIComponent(referralCode)}&mode=intl`
+        );
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'International referral partner unavailable');
+        }
+        if (!cancelled) {
+          setPaymentContext({
+            unitAmount: data.unitAmount ?? null,
+            currency: data.currency ?? 'usd',
+            durationDays: data.durationDays ?? 5,
+            canPayNow: Boolean(data.canPayNow),
+            partnerName: data.partnerName ?? null,
+          });
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPaymentContext(null);
+          setIntlLinkError(
+            err instanceof Error
+              ? err.message
+              : 'This international training link is unavailable.'
+          );
+        }
+      } finally {
+        if (!cancelled) setLoadingPaymentContext(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [isIntl, referralCode, course.id]);
+
+  const paymentHref =
+    referralCode &&
+    buildPaymentPath({
+      trainingTable: TRAINING_TABLE,
+      trainingId: course.id,
+      referralCode,
+      mode: localityMode,
+    });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,9 +141,11 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
         status: 'new',
         submission_type: 'training_enquiry',
         referral_code: referralCode,
-        training_table: 'non_technical_trainings',
+        training_table: TRAINING_TABLE,
         training_id: course.id,
         training_title: course.title,
+        locality_mode: localityMode,
+        commission_status: referralCode ? 'commission_pending' : null,
       });
       setStatus('success');
       setFormData({
@@ -96,44 +169,6 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
       ...prev,
       [name]: value
     }));
-  };
-
-  const handlePayment = async () => {
-    const price = Number(course.price);
-    if (!Number.isFinite(price) || price <= 0) return;
-
-    try {
-      const response = await fetch('/api/create-checkout-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          title: course.title,
-          description: course.description,
-          price,
-          currency: payCurrency,
-          serviceId: course.id,
-          serviceType: 'non-technical-training'
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to create checkout session');
-      }
-
-      const data = await response.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        throw new Error('No checkout URL received');
-      }
-    } catch (error) {
-      logger.error('Error creating checkout session:', error);
-      setStatus('error');
-      setErrorMessage('Payment system is currently unavailable. Please contact us directly.');
-    }
   };
 
   if (status === 'success') {
@@ -162,9 +197,9 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
               <span className="px-4 py-2 rounded-full text-sm font-semibold bg-green-100 text-green-800">
                 Non-Technical Training
               </span>
-              {formattedPrice && (
+              {isIntl && paymentContext?.canPayNow && paymentContext.unitAmount != null && (
                 <span className="text-2xl font-bold text-blue-600">
-                  RM {formattedPrice}
+                  {formatMoney(paymentContext.unitAmount, paymentContext.currency)}
                 </span>
               )}
             </div>
@@ -180,12 +215,10 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
             </div>
 
             <div className="flex flex-wrap gap-4 mb-8">
-              {course.duration && (
-                <div className="bg-green-100 text-green-800 text-sm font-semibold px-4 py-2 rounded-full">
-                  Duration: {course.duration}
-                </div>
-              )}
-              {course.hrdcorp_approval_no && (
+              <div className="bg-green-100 text-green-800 text-sm font-semibold px-4 py-2 rounded-full">
+                Duration: {durationLabel}
+              </div>
+              {showHrdcorp && (
                 <div className="bg-blue-100 text-blue-800 text-sm font-semibold px-4 py-2 rounded-full">
                   HRDCorp Claimable
                 </div>
@@ -253,7 +286,7 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
               </div>
             )}
 
-            {course.hrdcorp_approval_no && (
+            {showHrdcorp && (
               <div className="mb-8">
                 <h3 className="text-xl font-bold text-gray-900 mb-4">HRDCorp Approval</h3>
                 <div className="bg-blue-50 p-6 rounded-lg">
@@ -265,39 +298,50 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
             )}
 
             <div className="bg-gray-50 p-6 rounded-lg">
-              {formattedPrice && (
+              {isIntl && (
                 <div className="mb-8">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-3">
-                    {payCurrency === 'usd' ? 'USD' : 'RM'} {formattedPrice}
-                  </h3>
-                  <label className="mb-2 block text-sm font-medium text-gray-700">Pay in</label>
-                  <Select
-                    value={payCurrency}
-                    onValueChange={(value) => setPayCurrency(value as 'myr' | 'usd')}
+                  {loadingPaymentContext && (
+                    <p className="text-sm text-gray-600 mb-4">Loading international pricing…</p>
+                  )}
+                  {intlLinkError && (
+                    <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+                      {intlLinkError}
+                    </div>
+                  )}
+                  {paymentContext && !intlLinkError && (
+                    <>
+                      {paymentContext.canPayNow && paymentContext.unitAmount != null && (
+                        <h3 className="text-2xl font-bold text-gray-900 mb-3">
+                          {formatMoney(paymentContext.unitAmount, paymentContext.currency)}
+                        </h3>
+                      )}
+                      {paymentHref && (
+                        <Link
+                          href={paymentHref}
+                          className="mb-6 block w-full rounded-md bg-green-600 px-8 py-3 text-center font-semibold text-white transition-colors hover:bg-green-700"
+                        >
+                          Proceed to payment
+                        </Link>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {isLocal && paymentHref && (
+                <div className="mb-8">
+                  <Link
+                    href={paymentHref}
+                    className="block w-full rounded-md border border-green-600 bg-white px-8 py-3 text-center font-semibold text-green-600 transition-colors hover:bg-green-50"
                   >
-                    <SelectTrigger className="mb-3 w-full rounded-xl border-gray-300">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="myr">MYR (RM)</SelectItem>
-                      <SelectItem value="usd">USD ($)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="mb-3 text-xs text-gray-500">
-                    Amount is charged in the selected currency with no automatic conversion.
-                  </p>
-                  <button 
-                    onClick={handlePayment}
-                    className="w-full bg-green-600 text-white px-8 py-3 rounded-md font-semibold hover:bg-green-700 transition-colors"
-                  >
-                    Enroll Now
-                  </button>
+                    Request quote / payment options
+                  </Link>
                 </div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                  {course.price ? 'Have a Question?' : 'Request a Quote'}
+                  Request a Quote
                 </h3>
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
@@ -393,4 +437,4 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
       </div>
     </div>
   );
-} 
+}

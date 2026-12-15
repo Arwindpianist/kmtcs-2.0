@@ -1,8 +1,16 @@
 import { runNeonQuery } from '@/app/lib/db/neon';
 
-export type ContactSubmissionType = 'general' | 'training_enquiry' | 'referral_application';
+export type ContactSubmissionType =
+  | 'general'
+  | 'training_enquiry'
+  | 'referral_application'
+  | 'proforma_request'
+  | 'payment'
+  | 'custom_training';
 
 export type ContactSubmissionStatus = 'new' | 'in_progress' | 'completed' | 'archived';
+
+export type CommissionStatus = 'commission_pending' | 'commission_ready';
 
 export interface ContactSubmissionRecord {
   id: string;
@@ -18,6 +26,14 @@ export interface ContactSubmissionRecord {
   training_table: string | null;
   training_id: string | null;
   training_title: string | null;
+  hr_name: string | null;
+  hr_email: string | null;
+  hr_phone: string | null;
+  country: string | null;
+  nationality: string | null;
+  locality_mode: string | null;
+  pax: number | null;
+  commission_status: CommissionStatus | null;
   created_at: string;
   updated_at: string;
 }
@@ -50,7 +66,15 @@ export async function ensureContactSubmissionSchema() {
       ADD COLUMN IF NOT EXISTS referral_partner_id UUID,
       ADD COLUMN IF NOT EXISTS training_table TEXT,
       ADD COLUMN IF NOT EXISTS training_id UUID,
-      ADD COLUMN IF NOT EXISTS training_title TEXT
+      ADD COLUMN IF NOT EXISTS training_title TEXT,
+      ADD COLUMN IF NOT EXISTS hr_name TEXT,
+      ADD COLUMN IF NOT EXISTS hr_email TEXT,
+      ADD COLUMN IF NOT EXISTS hr_phone TEXT,
+      ADD COLUMN IF NOT EXISTS country TEXT,
+      ADD COLUMN IF NOT EXISTS nationality TEXT,
+      ADD COLUMN IF NOT EXISTS locality_mode TEXT,
+      ADD COLUMN IF NOT EXISTS pax INTEGER DEFAULT 1,
+      ADD COLUMN IF NOT EXISTS commission_status TEXT
   `);
 
   await runNeonQuery(`
@@ -60,6 +84,10 @@ export async function ensureContactSubmissionSchema() {
   await runNeonQuery(`
     CREATE INDEX IF NOT EXISTS idx_contact_submissions_referral_code
       ON contact_submissions (referral_code)
+  `);
+  await runNeonQuery(`
+    CREATE INDEX IF NOT EXISTS idx_contact_submissions_commission_status
+      ON contact_submissions (commission_status)
   `);
 
   contactSchemaReady = true;
@@ -78,6 +106,14 @@ export const contactWritableColumns = new Set([
   'training_table',
   'training_id',
   'training_title',
+  'hr_name',
+  'hr_email',
+  'hr_phone',
+  'country',
+  'nationality',
+  'locality_mode',
+  'pax',
+  'commission_status',
   'created_at',
   'updated_at',
 ]);
@@ -98,6 +134,14 @@ export interface AttributedReferralLead {
   training_title: string | null;
   training_table: string | null;
   training_id: string | null;
+  hr_name: string | null;
+  hr_email: string | null;
+  hr_phone: string | null;
+  country: string | null;
+  nationality: string | null;
+  locality_mode: string | null;
+  pax: number | null;
+  commission_status: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -154,12 +198,20 @@ export async function listAttributedReferralLeads(params?: {
 export async function getAttributedReferralLeadCounts() {
   await ensureContactSubmissionSchema();
 
-  const result = await runNeonQuery<{ total: string; this_week: string; completed: string }>(
+  const result = await runNeonQuery<{
+    total: string;
+    this_week: string;
+    completed: string;
+    commission_pending: string;
+    commission_ready: string;
+  }>(
     `
     SELECT
       COUNT(*)::text AS total,
       COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')::text AS this_week,
-      COUNT(*) FILTER (WHERE status = 'completed')::text AS completed
+      COUNT(*) FILTER (WHERE status = 'completed')::text AS completed,
+      COUNT(*) FILTER (WHERE commission_status = 'commission_pending')::text AS commission_pending,
+      COUNT(*) FILTER (WHERE commission_status = 'commission_ready')::text AS commission_ready
     FROM contact_submissions
     WHERE referral_code IS NOT NULL
       AND TRIM(referral_code) <> ''
@@ -172,5 +224,44 @@ export async function getAttributedReferralLeadCounts() {
     total: Number.parseInt(row?.total || '0', 10) || 0,
     this_week: Number.parseInt(row?.this_week || '0', 10) || 0,
     completed: Number.parseInt(row?.completed || '0', 10) || 0,
+    commission_pending: Number.parseInt(row?.commission_pending || '0', 10) || 0,
+    commission_ready: Number.parseInt(row?.commission_ready || '0', 10) || 0,
   };
+}
+
+export async function markCommissionReadyByReferral(params: {
+  referralCode?: string | null;
+  email?: string | null;
+  trainingId?: string | null;
+}) {
+  await ensureContactSubmissionSchema();
+
+  const values: unknown[] = [];
+  const where: string[] = [`commission_status = 'commission_pending'`];
+
+  if (params.referralCode) {
+    values.push(params.referralCode.toUpperCase());
+    where.push(`UPPER(referral_code) = $${values.length}`);
+  }
+  if (params.email) {
+    values.push(params.email.toLowerCase());
+    where.push(`LOWER(email) = $${values.length}`);
+  }
+  if (params.trainingId) {
+    values.push(params.trainingId);
+    where.push(`training_id = $${values.length}`);
+  }
+
+  if (values.length === 0) return 0;
+
+  const result = await runNeonQuery(
+    `
+    UPDATE contact_submissions
+    SET commission_status = 'commission_ready', updated_at = NOW()
+    WHERE ${where.join(' AND ')}
+    `,
+    values
+  );
+
+  return result.rowCount || 0;
 }

@@ -4,11 +4,21 @@ import { runNeonQuery } from '@/app/lib/db/neon';
 import {
   contactWritableColumns,
   ensureContactSubmissionSchema,
+  type ContactSubmissionType,
 } from '@/app/lib/db/contactRepository';
 import { getReferralPartnerByCode } from '@/app/lib/db/referralRepository';
 import { serverLogger } from '@/app/lib/logger';
 
 type ContactSubmissionRecord = Record<string, unknown>;
+
+const VALID_SUBMISSION_TYPES = new Set<ContactSubmissionType>([
+  'general',
+  'training_enquiry',
+  'referral_application',
+  'proforma_request',
+  'payment',
+  'custom_training',
+]);
 
 function sanitizeContactPayload(payload: ContactSubmissionRecord) {
   return Object.fromEntries(
@@ -19,7 +29,15 @@ function sanitizeContactPayload(payload: ContactSubmissionRecord) {
 function formTypeLabel(submissionType: unknown) {
   if (submissionType === 'referral_application') return 'Referral Partner Application';
   if (submissionType === 'training_enquiry') return 'Training Enquiry';
+  if (submissionType === 'proforma_request') return 'Proforma Invoice Request';
+  if (submissionType === 'custom_training') return 'Custom Training Request';
+  if (submissionType === 'payment') return 'Payment Lead';
   return 'Contact Form';
+}
+
+function needsHrFields(submissionType: string, requireHr: unknown) {
+  if (requireHr === true) return true;
+  return submissionType === 'proforma_request' || submissionType === 'custom_training';
 }
 
 export async function GET() {
@@ -57,16 +75,44 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const submissionType =
-      body.submission_type === 'training_enquiry' || body.submission_type === 'referral_application'
-        ? body.submission_type
-        : 'general';
+    const submissionType = VALID_SUBMISSION_TYPES.has(body.submission_type)
+      ? (body.submission_type as ContactSubmissionType)
+      : 'general';
+
+    if (needsHrFields(submissionType, body.require_hr)) {
+      const hrName = String(body.hr_name || '').trim();
+      const hrContact = String(body.hr_email || body.hr_phone || body.hr_contact || '').trim();
+      if (!hrName || !hrContact) {
+        return NextResponse.json(
+          { error: 'HR name and HR contact are required for this request type' },
+          { status: 400 }
+        );
+      }
+    }
+
+    const commissionStatus =
+      referralCode
+        ? body.commission_status === 'commission_ready'
+          ? 'commission_ready'
+          : 'commission_pending'
+        : body.commission_status || null;
+
+    const paxRaw = Number.parseInt(String(body.pax ?? '1'), 10);
+    const pax = Number.isFinite(paxRaw) && paxRaw > 0 ? paxRaw : 1;
 
     const payload = sanitizeContactPayload({
       ...body,
       submission_type: submissionType,
       referral_code: referralCode,
       referral_partner_id: referralPartnerId,
+      commission_status: commissionStatus,
+      pax,
+      hr_name: body.hr_name?.trim?.() || body.hr_name || null,
+      hr_email: body.hr_email?.trim?.() || body.hr_email || null,
+      hr_phone: body.hr_phone?.trim?.() || body.hr_phone || null,
+      country: body.country?.trim?.() || body.country || null,
+      nationality: body.nationality?.trim?.() || body.nationality || null,
+      locality_mode: body.locality_mode || null,
     });
 
     const entries = Object.entries(payload);

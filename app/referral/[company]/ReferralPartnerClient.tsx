@@ -4,6 +4,12 @@ import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { ClipboardDocumentIcon, DocumentTextIcon } from '@heroicons/react/24/outline';
+import {
+  buildPaymentPath,
+  formatMoney,
+  type LocalityMode,
+} from '@/app/lib/trainingPresentation';
+import type { IntlCurrency } from '@/app/lib/db/referralRepository';
 
 export interface PartnerTraining {
   id: string;
@@ -23,24 +29,28 @@ interface PartnerInfo {
   company_name: string;
   slug: string;
   referral_code: string;
+  enable_local_links: boolean;
+  enable_international_links: boolean;
+  intl_duration_days: number;
+  intl_price: number | null;
+  intl_currency: IntlCurrency;
 }
 
-function buildTrackedUrl(path: string, referralCode: string) {
+function buildTrackedUrl(path: string, referralCode: string, extraParams?: Record<string, string>) {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}${path}?ref=${encodeURIComponent(referralCode)}`;
-}
-
-function formatDuration(training: PartnerTraining) {
-  if (training.duration) return training.duration;
-  if (training.duration_days != null) {
-    return `${training.duration_days} day${training.duration_days === 1 ? '' : 's'}`;
+  const url = new URL(`${origin}${path}`, origin || 'http://localhost');
+  url.searchParams.set('ref', referralCode);
+  if (extraParams) {
+    for (const [key, value] of Object.entries(extraParams)) {
+      url.searchParams.set(key, value);
+    }
   }
-  return '—';
+  return `${url.pathname}${url.search}`;
 }
 
-function formatPrice(price: number | null) {
-  if (price == null) return '—';
-  return `RM ${Number(price).toFixed(2)}`;
+function absoluteUrl(pathWithQuery: string) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}${pathWithQuery}`;
 }
 
 export default function ReferralPartnerClient({
@@ -52,23 +62,72 @@ export default function ReferralPartnerClient({
 }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const modes = useMemo(() => {
+    const list: LocalityMode[] = [];
+    if (partner.enable_international_links) list.push('international');
+    if (partner.enable_local_links) list.push('local');
+    if (list.length === 0) list.push('international');
+    return list;
+  }, [partner.enable_international_links, partner.enable_local_links]);
+
+  const linkRows = useMemo(() => {
+    return trainings.flatMap((training) =>
+      modes.map((mode) => {
+        const trainingPath =
+          mode === 'international'
+            ? buildTrackedUrl(training.path, partner.referral_code, { mode: 'intl' })
+            : buildTrackedUrl(training.path, partner.referral_code);
+        const paymentPath = buildPaymentPath({
+          trainingTable: training.training_table,
+          trainingId: training.id,
+          referralCode: partner.referral_code,
+          mode,
+        });
+        const durationLabel =
+          mode === 'international'
+            ? `${partner.intl_duration_days} day${partner.intl_duration_days === 1 ? '' : 's'}`
+            : '3 days';
+        const priceLabel =
+          mode === 'international'
+            ? partner.intl_price != null
+              ? formatMoney(partner.intl_price, partner.intl_currency)
+              : 'Price not set'
+            : 'Quote only';
+
+        return {
+          key: `${training.training_table}-${training.id}-${mode}`,
+          training,
+          mode,
+          modeLabel: mode === 'international' ? 'International' : 'Local',
+          durationLabel,
+          priceLabel,
+          trainingUrl: absoluteUrl(trainingPath),
+          paymentUrl: absoluteUrl(paymentPath),
+        };
+      })
+    );
+  }, [modes, partner, trainings]);
+
   const plainAllLinks = useMemo(
     () =>
-      trainings
-        .map((training) => `${training.title} — ${buildTrackedUrl(training.path, partner.referral_code)}`)
-        .join('\n'),
-    [partner.referral_code, trainings]
+      linkRows
+        .map(
+          (row) =>
+            `${row.training.title} [${row.modeLabel}]\nTraining: ${row.trainingUrl}\nPayment: ${row.paymentUrl}`
+        )
+        .join('\n\n'),
+    [linkRows]
   );
 
   const markdownAllLinks = useMemo(
     () =>
-      trainings
+      linkRows
         .map(
-          (training) =>
-            `- [${training.title}](${buildTrackedUrl(training.path, partner.referral_code)})`
+          (row) =>
+            `- **${row.training.title}** (${row.modeLabel})\n  - [Training site](${row.trainingUrl})\n  - [Payment](${row.paymentUrl})`
         )
         .join('\n'),
-    [partner.referral_code, trainings]
+    [linkRows]
   );
 
   const copyText = async (value: string, successMessage: string, id?: string) => {
@@ -86,9 +145,9 @@ export default function ReferralPartnerClient({
     }
   };
 
-  const copyAll = () => copyText(plainAllLinks, `Copied ${trainings.length} training link(s).`, 'all');
+  const copyAll = () => copyText(plainAllLinks, `Copied ${linkRows.length} link pair(s).`, 'all');
   const copyMarkdown = () =>
-    copyText(markdownAllLinks, `Copied ${trainings.length} markdown link(s).`, 'md');
+    copyText(markdownAllLinks, `Copied ${linkRows.length} markdown link pair(s).`, 'md');
 
   return (
     <main className="min-h-screen bg-[#F2F2F7] lg:bg-background">
@@ -103,24 +162,24 @@ export default function ReferralPartnerClient({
                 {partner.company_name}
               </h1>
               <p className="mt-2 max-w-2xl text-[15px] leading-snug text-slate-500 lg:mt-3 lg:text-base lg:text-muted-foreground">
-                <span className="lg:hidden">Tracked links for your site. Keep </span>
-                <span className="hidden lg:inline">
-                  Copy tracked training links below and place them on your website. Enquiries from
-                  these links are attributed to your referral code{' '}
-                </span>
+                Each training has a <strong>Training site</strong> link and a <strong>Payment</strong>{' '}
+                link. Keep{' '}
                 <button
                   type="button"
-                  onClick={() =>
-                    copyText(partner.referral_code, 'Referral code copied.', 'code')
-                  }
-                  className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700 active:scale-[0.98] lg:bg-transparent lg:px-0 lg:py-0 lg:text-foreground"
-                  title="Copy referral code"
+                  onClick={() => copyText(partner.referral_code, 'Referral code copied.', 'code')}
+                  className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700"
                 >
                   {partner.referral_code}
-                  <ClipboardDocumentIcon className="h-3.5 w-3.5 lg:hidden" />
-                </button>
-                <span className="lg:hidden"> intact.</span>
-                <span className="hidden lg:inline">.</span>
+                  <ClipboardDocumentIcon className="h-3.5 w-3.5" />
+                </button>{' '}
+                intact.
+              </p>
+              <p className="mt-2 text-sm text-slate-500">
+                Modes:{' '}
+                {modes.map((m) => (m === 'international' ? 'International' : 'Local')).join(' · ')}
+                {partner.enable_international_links && partner.intl_price != null
+                  ? ` · Intl ${formatMoney(partner.intl_price, partner.intl_currency)} / ${partner.intl_duration_days} days`
+                  : null}
               </p>
             </div>
           </motion.div>
@@ -130,22 +189,36 @@ export default function ReferralPartnerClient({
       <section className="container mx-auto px-4 py-5 pb-[max(6rem,env(safe-area-inset-bottom))] lg:py-10 lg:pb-10">
         <div className="mx-auto max-w-5xl space-y-5 lg:space-y-8">
           <div className="rounded-2xl bg-white p-4 lg:rounded-xl lg:border lg:border-blue-200 lg:bg-blue-50/70 lg:p-5">
-            <h2 className="text-[17px] font-semibold text-slate-900 lg:text-lg lg:text-foreground">
-              <span className="lg:hidden">How to use</span>
-              <span className="hidden lg:inline">Agent onboarding — copy links</span>
-            </h2>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-snug text-slate-500 lg:mt-3 lg:text-sm lg:text-muted-foreground">
-              <li>Copy tracked links (all at once, or one by one).</li>
+            <h2 className="text-[17px] font-semibold text-slate-900 lg:text-lg">How to use</h2>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-snug text-slate-500 lg:text-sm">
+              <li>Copy Training site and/or Payment links for each course.</li>
               <li>Paste them onto matching pages on your website.</li>
               <li>
-                Keep the <code className="rounded bg-[#F2F2F7] px-1 lg:bg-white">?ref=</code>{' '}
-                parameter intact.
+                Keep the <code className="rounded bg-[#F2F2F7] px-1">?ref=</code> parameter intact.
               </li>
             </ol>
+            <div className="mt-4 hidden flex-wrap gap-2 lg:flex">
+              <button
+                type="button"
+                disabled={linkRows.length === 0}
+                onClick={copyAll}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                {copiedId === 'all' ? 'Copied' : 'Copy all link pairs'}
+              </button>
+              <button
+                type="button"
+                disabled={linkRows.length === 0}
+                onClick={copyMarkdown}
+                className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                {copiedId === 'md' ? 'Copied' : 'Copy markdown'}
+              </button>
+            </div>
             <div className="mt-3 lg:hidden">
               <button
                 type="button"
-                disabled={trainings.length === 0}
+                disabled={linkRows.length === 0}
                 onClick={copyMarkdown}
                 className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-medium text-indigo-600 disabled:opacity-50"
               >
@@ -153,132 +226,72 @@ export default function ReferralPartnerClient({
                 {copiedId === 'md' ? 'Markdown copied' : 'Copy as markdown'}
               </button>
             </div>
-            <div className="mt-4 hidden flex-wrap gap-2 lg:flex">
-              <button
-                type="button"
-                disabled={trainings.length === 0}
-                onClick={copyAll}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {copiedId === 'all' ? 'Copied' : 'Copy all links'}
-              </button>
-              <button
-                type="button"
-                disabled={trainings.length === 0}
-                onClick={copyMarkdown}
-                className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-              >
-                {copiedId === 'md' ? 'Copied' : 'Copy markdown list'}
-              </button>
-            </div>
           </div>
 
-          {trainings.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500 lg:rounded-xl">
+          {linkRows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
               No active trainings are available right now. Check back soon.
             </div>
           ) : (
-            <>
-              {/* Mobile list */}
-              <ul className="overflow-hidden rounded-2xl bg-white lg:hidden">
-                {trainings.map((training) => {
-                  const url = buildTrackedUrl(training.path, partner.referral_code);
-                  const meta = [
-                    training.training_label.replace(' Training', ''),
-                    formatDuration(training),
-                    formatPrice(training.price),
-                  ]
-                    .filter((part) => part && part !== '—')
-                    .join(' · ');
-
-                  return (
-                    <li
-                      key={`${training.training_table}-${training.id}`}
-                      className="border-b border-black/[0.06] last:border-b-0"
-                    >
-                      <div className="flex items-start gap-3 px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900">
-                            {training.title}
-                          </p>
-                          {meta ? (
-                            <p className="mt-1 line-clamp-1 text-[13px] text-slate-500">{meta}</p>
-                          ) : null}
-                        </div>
-                        <button
-                          type="button"
-                          title="Copy tracked link"
-                          aria-label={`Copy link for ${training.title}`}
-                          onClick={() => copyText(url, 'Tracked link copied.', training.id)}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200 bg-white text-indigo-700 shadow-sm active:scale-[0.97]"
-                        >
-                          <ClipboardDocumentIcon className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {/* Desktop table */}
-              <div className="hidden overflow-hidden rounded-xl border border-border/70 bg-white shadow-sm lg:block">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-4 py-3 text-left font-medium text-gray-600">Training</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-600">Type</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-600">Duration</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-600">Price</th>
-                        <th className="px-4 py-3 text-right font-medium text-gray-600">Link</th>
+            <div className="overflow-hidden rounded-xl border border-border/70 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200 text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-4 py-3 text-left font-medium text-gray-600">Training</th>
+                      <th className="px-4 py-3 text-left font-medium text-gray-600">Mode</th>
+                      <th className="px-4 py-3 text-left font-medium text-gray-600">Duration</th>
+                      <th className="px-4 py-3 text-left font-medium text-gray-600">Price</th>
+                      <th className="px-4 py-3 text-right font-medium text-gray-600">Links</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {linkRows.map((row) => (
+                      <tr key={row.key}>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-gray-900">{row.training.title}</p>
+                          <p className="mt-0.5 text-xs text-gray-500">{row.training.training_label}</p>
+                        </td>
+                        <td className="px-4 py-3 text-gray-600">{row.modeLabel}</td>
+                        <td className="px-4 py-3 text-gray-600">{row.durationLabel}</td>
+                        <td className="px-4 py-3 text-gray-600">{row.priceLabel}</td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(row.trainingUrl, 'Training site link copied.', `${row.key}-t`)
+                              }
+                              className="rounded border border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                            >
+                              {copiedId === `${row.key}-t` ? 'Copied' : 'Training site'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(row.paymentUrl, 'Payment link copied.', `${row.key}-p`)
+                              }
+                              className="rounded border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                            >
+                              {copiedId === `${row.key}-p` ? 'Copied' : 'Payment'}
+                            </button>
+                          </div>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {trainings.map((training) => {
-                        const url = buildTrackedUrl(training.path, partner.referral_code);
-                        return (
-                          <tr key={`${training.training_table}-${training.id}`}>
-                            <td className="px-4 py-3">
-                              <p className="font-medium text-gray-900">{training.title}</p>
-                              {training.description ? (
-                                <p className="mt-1 line-clamp-2 text-xs text-gray-500">
-                                  {training.description}
-                                </p>
-                              ) : null}
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">{training.training_label}</td>
-                            <td className="px-4 py-3 text-gray-600">{formatDuration(training)}</td>
-                            <td className="px-4 py-3 text-gray-600">
-                              {formatPrice(training.price)}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  copyText(url, 'Tracked link copied.', training.id)
-                                }
-                                className="rounded border border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
-                              >
-                                {copiedId === training.id ? 'Copied' : 'Copy link'}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </>
+            </div>
           )}
         </div>
       </section>
 
-      {trainings.length > 0 ? (
+      {linkRows.length > 0 ? (
         <button
           type="button"
           onClick={copyAll}
-          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 active:scale-[0.97] lg:hidden"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg lg:hidden"
         >
           <ClipboardDocumentIcon className="h-5 w-5" />
           {copiedId === 'all' ? 'Copied' : 'Copy all'}

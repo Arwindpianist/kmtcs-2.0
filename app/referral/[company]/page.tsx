@@ -81,6 +81,11 @@ export default async function ReferralPartnerPage({ params }: PageProps) {
         company_name: partner.company_name,
         slug: partner.slug,
         referral_code: partner.referral_code,
+        enable_local_links: partner.enable_local_links,
+        enable_international_links: partner.enable_international_links,
+        intl_duration_days: partner.intl_duration_days,
+        intl_price: partner.intl_price,
+        intl_currency: partner.intl_currency,
       }}
       trainings={trainings}
     />
