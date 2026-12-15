@@ -11,14 +11,16 @@ interface LayoutWrapperProps {
 export default function LayoutWrapper({ children }: LayoutWrapperProps) {
   const pathname = usePathname();
   const isAdminPage = pathname.startsWith('/admin');
+  const isLoginPage = pathname === '/login' || pathname.startsWith('/login/');
+  const hidePublicChrome = isAdminPage || isLoginPage;
 
   return (
     <>
-      {!isAdminPage && <Header />}
-      <main className={!isAdminPage ? "pt-28 md:pt-32 flex-grow" : "flex-grow"}>
+      {!hidePublicChrome && <Header />}
+      <main className={!hidePublicChrome ? 'flex-grow pt-28 md:pt-32' : 'flex-grow'}>
         {children}
       </main>
-      {!isAdminPage && <Footer />}
+      {!hidePublicChrome && <Footer />}
     </>
   );
 } 
