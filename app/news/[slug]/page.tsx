@@ -34,6 +34,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+const SITE_URL = 'https://www.kmtcs.com.my';
+
 export default async function NewsDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const post = await getNewsBySlug(slug, true);
@@ -42,5 +44,26 @@ export default async function NewsDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  return <NewsDetailClient post={post} />;
+  const canonical = `${SITE_URL}/news/${post.slug}`;
+  const jsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: post.title,
+    description: post.summary,
+    url: canonical,
+    datePublished: post.published_at,
+    dateModified: post.updated_at || post.published_at,
+    publisher: { '@id': `${SITE_URL}/#organization` },
+  };
+
+  if (post.cover_image_url) {
+    jsonLd.image = [post.cover_image_url];
+  }
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <NewsDetailClient post={post} />
+    </>
+  );
 }

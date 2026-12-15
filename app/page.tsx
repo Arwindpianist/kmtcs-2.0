@@ -61,6 +61,9 @@ export const metadata: Metadata = {
   },
 }
 
+// Keep the homepage dynamic so proxy can attach Vary: Accept for Markdown negotiation.
+export const dynamic = 'force-dynamic'
+
 // Re-export the ServiceItem type for clarity, or define it in a shared types file
 export interface ServiceItem {
   id: string
