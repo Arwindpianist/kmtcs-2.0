@@ -81,3 +81,96 @@ export const contactWritableColumns = new Set([
   'created_at',
   'updated_at',
 ]);
+
+export interface AttributedReferralLead {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  company: string | null;
+  message: string;
+  status: string;
+  submission_type: string;
+  referral_code: string | null;
+  referral_partner_id: string | null;
+  partner_company_name: string | null;
+  partner_slug: string | null;
+  training_title: string | null;
+  training_table: string | null;
+  training_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Leads attributed to a referral partner via tracked links (excludes partner applications). */
+export async function listAttributedReferralLeads(params?: {
+  referralCode?: string | null;
+  partnerId?: string | null;
+  limit?: string | null;
+}) {
+  await ensureContactSubmissionSchema();
+
+  const values: unknown[] = [];
+  const where: string[] = [
+    `(cs.referral_code IS NOT NULL AND TRIM(cs.referral_code) <> '')`,
+    `cs.submission_type <> 'referral_application'`,
+  ];
+
+  if (params?.referralCode) {
+    values.push(params.referralCode.toUpperCase());
+    where.push(`UPPER(cs.referral_code) = $${values.length}`);
+  }
+
+  if (params?.partnerId) {
+    values.push(params.partnerId);
+    where.push(`cs.referral_partner_id = $${values.length}`);
+  }
+
+  let sql = `
+    SELECT
+      cs.*,
+      rp.company_name AS partner_company_name,
+      rp.slug AS partner_slug
+    FROM contact_submissions cs
+    LEFT JOIN referral_partners rp
+      ON rp.id = cs.referral_partner_id
+      OR (cs.referral_partner_id IS NULL AND UPPER(rp.referral_code) = UPPER(cs.referral_code))
+    WHERE ${where.join(' AND ')}
+    ORDER BY cs.created_at DESC
+  `;
+
+  if (params?.limit) {
+    const parsedLimit = Number.parseInt(params.limit, 10);
+    if (!Number.isNaN(parsedLimit)) {
+      values.push(parsedLimit);
+      sql += ` LIMIT $${values.length}`;
+    }
+  }
+
+  const result = await runNeonQuery<AttributedReferralLead>(sql, values);
+  return result.rows;
+}
+
+export async function getAttributedReferralLeadCounts() {
+  await ensureContactSubmissionSchema();
+
+  const result = await runNeonQuery<{ total: string; this_week: string; completed: string }>(
+    `
+    SELECT
+      COUNT(*)::text AS total,
+      COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')::text AS this_week,
+      COUNT(*) FILTER (WHERE status = 'completed')::text AS completed
+    FROM contact_submissions
+    WHERE referral_code IS NOT NULL
+      AND TRIM(referral_code) <> ''
+      AND submission_type <> 'referral_application'
+    `
+  );
+
+  const row = result.rows[0];
+  return {
+    total: Number.parseInt(row?.total || '0', 10) || 0,
+    this_week: Number.parseInt(row?.this_week || '0', 10) || 0,
+    completed: Number.parseInt(row?.completed || '0', 10) || 0,
+  };
+}
