@@ -23,7 +23,12 @@ async function getCourse(id: string): Promise<TrainingCourse | null> {
   if (error || !data) {
     return null;
   }
-  return data as unknown as TrainingCourse;
+
+  const row = data as Record<string, unknown>;
+  return {
+    ...(row as unknown as TrainingCourse),
+    price: row.price == null || row.price === '' ? null : Number(row.price),
+  };
 }
 
 export default async function TechnicalTrainingPage({ params }: { params: Promise<{ id: string }> }) {

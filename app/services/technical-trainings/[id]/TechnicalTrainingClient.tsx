@@ -26,7 +26,15 @@ interface TrainingCourse {
   status: boolean;
 }
 
+function formatPrice(price: number | string | null | undefined) {
+  if (price == null || price === '') return null;
+  const value = Number(price);
+  if (!Number.isFinite(value)) return null;
+  return value.toFixed(2);
+}
+
 export default function TechnicalTrainingClient({ course }: { course: TrainingCourse }) {
+  const formattedPrice = formatPrice(course.price);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -91,7 +99,8 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
   };
 
   const handlePayment = async () => {
-    if (!course.price) return;
+    const price = Number(course.price);
+    if (!Number.isFinite(price) || price <= 0) return;
 
     try {
       const response = await fetch('/api/create-checkout-session', {
@@ -102,7 +111,7 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
         body: JSON.stringify({
           title: course.title,
           description: course.description,
-          price: course.price,
+          price,
           currency: payCurrency,
           serviceId: course.id,
           serviceType: 'technical-training'
@@ -153,9 +162,9 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
               <span className="px-4 py-2 rounded-full text-sm font-semibold bg-blue-100 text-blue-800">
                 Technical Training
               </span>
-              {course.price && (
+              {formattedPrice && (
                 <span className="text-2xl font-bold text-blue-600">
-                  RM {course.price.toFixed(2)}
+                  RM {formattedPrice}
                 </span>
               )}
             </div>
@@ -256,10 +265,10 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
             )}
 
             <div className="bg-gray-50 p-6 rounded-lg">
-              {course.price && (
+              {formattedPrice && (
                 <div className="mb-8">
                   <h3 className="text-2xl font-bold text-gray-900 mb-3">
-                    {payCurrency === 'usd' ? 'USD' : 'RM'} {course.price.toFixed(2)}
+                    {payCurrency === 'usd' ? 'USD' : 'RM'} {formattedPrice}
                   </h3>
                   <label className="mb-2 block text-sm font-medium text-gray-700">Pay in</label>
                   <Select

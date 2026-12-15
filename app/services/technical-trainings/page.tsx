@@ -132,9 +132,9 @@ export default function TechnicalTrainingsPage() {
                       <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
                         Technical Training
                       </span>
-                      {training.price && (
+                      {training.price != null && Number.isFinite(Number(training.price)) && (
                         <span className="text-lg font-bold text-blue-600">
-                          RM {training.price.toFixed(2)}
+                          RM {Number(training.price).toFixed(2)}
                         </span>
                       )}
                     </div>

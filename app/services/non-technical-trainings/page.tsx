@@ -134,7 +134,7 @@ export default function NonTechnicalTrainingsPage() {
                       </span>
                       {training.price && (
                         <span className="text-lg font-bold text-green-600">
-                          RM {training.price.toFixed(2)}
+                          RM {Number(training.price).toFixed(2)}
                         </span>
                       )}
                     </div>
