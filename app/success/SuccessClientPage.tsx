@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { Card, CardContent } from '@/app/components/ui/card';
+import { formatMoney } from '@/app/lib/trainingPresentation';
 
 type PaymentSummary = {
   id: string;
@@ -17,17 +18,7 @@ type PaymentSummary = {
 };
 
 function formatPaidAmount(amountTotal: number | null | undefined, currency: string | null | undefined) {
-  const code = (currency || 'myr').toUpperCase();
-  const value = (amountTotal || 0) / 100;
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: code,
-      minimumFractionDigits: 2,
-    }).format(value);
-  } catch {
-    return `${code} ${value.toFixed(2)}`;
-  }
+  return formatMoney((amountTotal || 0) / 100, currency || 'myr');
 }
 
 export default function SuccessClientPage() {

@@ -12,6 +12,11 @@ import { FileUpload } from '@/app/components/ui/file-upload';
 import { Checkbox } from '@/app/components/ui/checkbox';
 import { Switch } from '@/app/components/ui/switch';
 import { Label } from '@/app/components/ui/label';
+import CourseContentsEditor, {
+  sectionsFromStoredContents,
+  storedContentsFromSections,
+} from '@/app/components/CourseContentsEditor';
+import type { CourseContentSection } from '@/app/lib/courseContents';
 
 interface TrainingCourse {
   id?: string;
@@ -73,6 +78,9 @@ export default function TrainingCourseForm({
   });
 
   const [newObjective, setNewObjective] = useState('');
+  const [contentSections, setContentSections] = useState<CourseContentSection[]>(() =>
+    sectionsFromStoredContents(initialData?.course_contents || '')
+  );
   const [availableEvents, setAvailableEvents] = useState<Array<{ id: string; title: string; start_time: string }>>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [uploadingBrochure, setUploadingBrochure] = useState(false);
@@ -85,6 +93,7 @@ export default function TrainingCourseForm({
         objectives: initialData.objectives || [''],
         linked_event_ids: initialData.linked_event_ids || []
       }));
+      setContentSections(sectionsFromStoredContents(initialData.course_contents || ''));
     }
   }, [initialData]);
 
@@ -139,7 +148,8 @@ export default function TrainingCourseForm({
     e.preventDefault();
     const cleanData = {
       ...formData,
-      objectives: formData.objectives.filter(obj => obj.trim() !== '')
+      objectives: formData.objectives.filter(obj => obj.trim() !== ''),
+      course_contents: storedContentsFromSections(contentSections),
     };
     
     // Remove service_type if it's hidden (for non-technical trainings table)
@@ -349,14 +359,7 @@ export default function TrainingCourseForm({
 
       {/* Course Contents */}
       <div className="bg-white p-6 rounded-lg shadow">
-        <h3 className="text-lg font-semibold mb-4">Course Contents</h3>
-        <textarea
-          value={formData.course_contents}
-          onChange={(e) => handleInputChange('course_contents', e.target.value)}
-          rows={8}
-          placeholder="Enter detailed course contents..."
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
+        <CourseContentsEditor sections={contentSections} onChange={setContentSections} />
       </div>
 
       {/* Target Audience */}

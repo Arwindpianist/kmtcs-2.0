@@ -9,6 +9,12 @@ import {
 } from '@/app/services/enquiryService';
 import { logger } from '@/app/lib/logger';
 import { buildPaymentPath, formatMoney } from '@/app/lib/trainingPresentation';
+import CourseContentsDisplay from '@/app/components/CourseContentsDisplay';
+import ServiceDetailShell, {
+  ServiceInfoCard,
+} from '@/app/components/services/ServiceDetailShell';
+import { Badge } from '@/app/components/ui/badge';
+import { Button } from '@/app/components/ui/button';
 
 interface TrainingCourse {
   id: string;
@@ -35,6 +41,9 @@ type PaymentContextState = {
 
 const TRAINING_TABLE = 'technical_trainings' as const;
 
+const fieldClass =
+  'w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground shadow-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
 export default function TechnicalTrainingClient({ course }: { course: TrainingCourse }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -42,7 +51,7 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
     phone: '',
     company: '',
     message: '',
-    status: 'new' as const
+    status: 'new' as const,
   });
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -68,7 +77,9 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
     if (!isIntl || !referralCode) {
       setPaymentContext(null);
       setIntlLinkError(
-        isIntl && !referralCode ? 'This international training link is unavailable (referral code missing).' : null
+        isIntl && !referralCode
+          ? 'This international training link is unavailable (referral code missing).'
+          : null
       );
       setLoadingPaymentContext(false);
       return;
@@ -154,7 +165,7 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
         phone: '',
         company: '',
         message: '',
-        status: 'new'
+        status: 'new',
       });
     } catch (error) {
       logger.error('Error submitting enquiry:', error);
@@ -165,276 +176,186 @@ export default function TechnicalTrainingClient({ course }: { course: TrainingCo
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }));
   };
 
-  if (status === 'success') {
-    return (
-      <div className="container mx-auto px-4 py-12">
-        <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
-          <h2 className="text-2xl font-semibold text-green-800 mb-4">Message Sent Successfully!</h2>
-          <p className="text-green-700 mb-6">Thank you for your inquiry. We will get back to you soon.</p>
-          <button
-            onClick={() => setStatus('idle')}
-            className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition-colors"
-          >
-            Send Another Message
-          </button>
+  const enquiryForm = (
+    <div className="space-y-5">
+      {isIntl && (
+        <div className="space-y-3">
+          {loadingPaymentContext && (
+            <p className="text-sm text-muted-foreground">Loading international pricing…</p>
+          )}
+          {intlLinkError && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {intlLinkError}
+            </div>
+          )}
+          {paymentContext && !intlLinkError && (
+            <>
+              {paymentContext.canPayNow && paymentContext.unitAmount != null && (
+                <p className="text-2xl font-bold text-foreground">
+                  {formatMoney(paymentContext.unitAmount, paymentContext.currency)}
+                </p>
+              )}
+              {paymentHref && (
+                <Button asChild className="w-full" size="lg">
+                  <Link href={paymentHref}>Proceed to payment</Link>
+                </Button>
+              )}
+            </>
+          )}
         </div>
-      </div>
-    );
-  }
+      )}
+
+      {isLocal && paymentHref && (
+        <Button asChild variant="outline" className="w-full" size="lg">
+          <Link href={paymentHref}>Request quote / payment options</Link>
+        </Button>
+      )}
+
+      {status === 'success' ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
+          <h3 className="font-semibold text-emerald-900">Message sent</h3>
+          <p className="mt-1 text-sm text-emerald-800">
+            Thank you for your inquiry. We will get back to you soon.
+          </p>
+          <Button className="mt-4" variant="outline" onClick={() => setStatus('idle')}>
+            Send another message
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <h3 className="text-lg font-semibold text-foreground">Request a quote</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tell us about your team and preferred dates.
+            </p>
+          </div>
+          <input
+            type="text"
+            name="name"
+            required
+            value={formData.name}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Name *"
+          />
+          <input
+            type="email"
+            name="email"
+            required
+            value={formData.email}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Email *"
+          />
+          <input
+            type="tel"
+            name="phone"
+            value={formData.phone}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Phone (optional)"
+          />
+          <input
+            type="text"
+            name="company"
+            value={formData.company}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Company (optional)"
+          />
+          <textarea
+            name="message"
+            required
+            rows={4}
+            value={formData.message}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Message *"
+          />
+          {status === 'error' && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {errorMessage}
+            </div>
+          )}
+          <Button type="submit" className="w-full" size="lg" disabled={status === 'submitting'}>
+            {status === 'submitting' ? 'Sending…' : 'Send inquiry'}
+          </Button>
+        </form>
+      )}
+    </div>
+  );
 
   return (
-    <div className="container mx-auto px-4 py-12">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-          <div className="p-8">
-            <div className="flex items-center justify-between mb-6">
-              <span className="px-4 py-2 rounded-full text-sm font-semibold bg-blue-100 text-blue-800">
-                Technical Training
-              </span>
-              {isIntl && paymentContext?.canPayNow && paymentContext.unitAmount != null && (
-                <span className="text-2xl font-bold text-blue-600">
-                  {formatMoney(paymentContext.unitAmount, paymentContext.currency)}
-                </span>
-              )}
-            </div>
-            
-            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
-              {course.title}
-            </h1>
-            
-            <div className="prose prose-lg max-w-none mb-8">
-              <p className="text-gray-600 leading-relaxed">
-                {course.description}
-              </p>
-            </div>
+    <ServiceDetailShell
+      tone="blue"
+      backHref="/services/technical-trainings"
+      backLabel="All technical trainings"
+      badgeLabel="Technical Training"
+      title={course.title}
+      description={course.description}
+      priceLabel={
+        isIntl && paymentContext?.canPayNow && paymentContext.unitAmount != null ? (
+          <span className="text-xl font-bold text-blue-700">
+            {formatMoney(paymentContext.unitAmount, paymentContext.currency)}
+          </span>
+        ) : null
+      }
+      meta={
+        <>
+          <Badge variant="secondary">Duration: {durationLabel}</Badge>
+          {showHrdcorp ? <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">HRDCorp Claimable</Badge> : null}
+          {course.certification ? (
+            <Badge className="bg-indigo-100 text-indigo-800 hover:bg-indigo-100">
+              Certification included
+            </Badge>
+          ) : null}
+        </>
+      }
+      aside={enquiryForm}
+    >
+      {course.objectives && course.objectives.length > 0 ? (
+        <ServiceInfoCard title="Course objectives" tone="blue">
+          <ul className="space-y-2">
+            {course.objectives.map((objective, index) => (
+              <li key={index} className="flex gap-2">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                <span>{objective}</span>
+              </li>
+            ))}
+          </ul>
+        </ServiceInfoCard>
+      ) : null}
 
-            <div className="flex flex-wrap gap-4 mb-8">
-              <div className="bg-blue-100 text-blue-800 text-sm font-semibold mr-2 px-4 py-2 rounded-full">
-                Duration: {durationLabel}
-              </div>
-              {showHrdcorp && (
-                <div className="bg-green-100 text-green-800 text-sm font-semibold px-4 py-2 rounded-full">
-                  HRDCorp Claimable
-                </div>
-              )}
-              {course.certification && (
-                <div className="bg-purple-100 text-purple-800 text-sm font-semibold px-4 py-2 rounded-full">
-                  Certification Included
-                </div>
-              )}
-            </div>
+      {course.target_audience ? (
+        <ServiceInfoCard title="Target audience">{course.target_audience}</ServiceInfoCard>
+      ) : null}
 
-            {course.objectives && course.objectives.length > 0 && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Course Objectives</h3>
-                <div className="bg-blue-50 p-6 rounded-lg">
-                  <ul className="space-y-3">
-                    {course.objectives.map((objective, index) => (
-                      <li key={index} className="flex items-start">
-                        <span className="text-blue-600 mr-3 mt-1">•</span>
-                        <span className="text-gray-700 leading-relaxed">{objective}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
+      <CourseContentsDisplay courseContents={course.course_contents} />
 
-            {course.target_audience && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Target Audience</h3>
-                <div className="bg-blue-50 p-6 rounded-lg">
-                  <p className="text-gray-700 leading-relaxed">{course.target_audience}</p>
-                </div>
-              </div>
-            )}
+      {course.methodology ? (
+        <ServiceInfoCard title="Training methodology" tone="amber">
+          {course.methodology}
+        </ServiceInfoCard>
+      ) : null}
 
-            {course.course_contents && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Course Contents</h3>
-                <div className="bg-gray-50 p-6 rounded-lg">
-                  <div className="prose prose-gray max-w-none">
-                    <div className="whitespace-pre-wrap text-gray-700 leading-relaxed">
-                      {course.course_contents}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+      {course.certification ? (
+        <ServiceInfoCard title="Certification" tone="emerald">
+          {course.certification}
+        </ServiceInfoCard>
+      ) : null}
 
-            {course.methodology && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Training Methodology</h3>
-                <div className="bg-orange-50 p-6 rounded-lg">
-                  <p className="text-gray-700 leading-relaxed">{course.methodology}</p>
-                </div>
-              </div>
-            )}
-
-            {course.certification && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Certification</h3>
-                <div className="bg-green-50 p-6 rounded-lg">
-                  <p className="text-gray-700 leading-relaxed">{course.certification}</p>
-                </div>
-              </div>
-            )}
-
-            {showHrdcorp && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">HRDCorp Approval</h3>
-                <div className="bg-blue-50 p-6 rounded-lg">
-                  <p className="text-gray-700 leading-relaxed">
-                    This course is HRDCorp claimable. Approval Number: <strong>{course.hrdcorp_approval_no}</strong>
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <div className="bg-gray-50 p-6 rounded-lg">
-              {isIntl && (
-                <div className="mb-8">
-                  {loadingPaymentContext && (
-                    <p className="text-sm text-gray-600 mb-4">Loading international pricing…</p>
-                  )}
-                  {intlLinkError && (
-                    <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
-                      {intlLinkError}
-                    </div>
-                  )}
-                  {paymentContext && !intlLinkError && (
-                    <>
-                      {paymentContext.canPayNow && paymentContext.unitAmount != null && (
-                        <h3 className="text-2xl font-bold text-gray-900 mb-3">
-                          {formatMoney(paymentContext.unitAmount, paymentContext.currency)}
-                        </h3>
-                      )}
-                      {paymentHref && (
-                        <Link
-                          href={paymentHref}
-                          className="mb-6 block w-full rounded-md bg-blue-600 px-8 py-3 text-center font-semibold text-white transition-colors hover:bg-blue-700"
-                        >
-                          Proceed to payment
-                        </Link>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-
-              {isLocal && paymentHref && (
-                <div className="mb-8">
-                  <Link
-                    href={paymentHref}
-                    className="block w-full rounded-md border border-blue-600 bg-white px-8 py-3 text-center font-semibold text-blue-600 transition-colors hover:bg-blue-50"
-                  >
-                    Request quote / payment options
-                  </Link>
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                  Request a Quote
-                </h3>
-                <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                    Name *
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="Your Name"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="Your Email"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="Your Phone (Optional)"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="company" className="block text-sm font-medium text-gray-700 mb-1">
-                    Company
-                  </label>
-                  <input
-                    type="text"
-                    id="company"
-                    name="company"
-                    value={formData.company}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="Your Company (Optional)"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-1">
-                    Message *
-                  </label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    required
-                    rows={4}
-                    value={formData.message}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="Your Message"
-                  />
-                </div>
-                {status === 'error' && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md">
-                    {errorMessage}
-                  </div>
-                )}
-                <button
-                  type="submit"
-                  disabled={status === 'submitting'}
-                  className={`w-full bg-green-600 text-white px-8 py-3 rounded-md font-semibold hover:bg-green-700 transition-colors ${
-                    status === 'submitting' ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
-                  {status === 'submitting' ? 'Sending...' : 'Send Inquiry'}
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      {showHrdcorp ? (
+        <ServiceInfoCard title="HRDCorp approval" tone="blue">
+          This course is HRDCorp claimable. Approval number:{' '}
+          <strong>{course.hrdcorp_approval_no}</strong>
+        </ServiceInfoCard>
+      ) : null}
+    </ServiceDetailShell>
   );
 }

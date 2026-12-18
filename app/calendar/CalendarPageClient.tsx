@@ -1,128 +1,81 @@
 'use client';
 
-import SEOHead from '@/app/components/SEOHead';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { FiCalendar, FiDownload, FiMessageSquare } from 'react-icons/fi';
 import CustomCalendar from '@/app/components/CustomCalendar';
-import Image from 'next/image';
+import ContactCTA from '@/app/components/ContactCTA';
+import { Badge } from '@/app/components/ui/badge';
+import { Button } from '@/app/components/ui/button';
+import { Card, CardContent } from '@/app/components/ui/card';
 
 export default function CalendarPageClient() {
   return (
-    <>
-      <SEOHead 
-        title="Training Calendar - KMTCS"
-        description="View our upcoming training sessions and events. Stay updated with KMTCS training programs and schedule custom training for your organization."
-        keywords={["training calendar", "KMTCS events", "training sessions", "professional development", "Malaysia training"]}
-        image="/KMTCS-NEW-LOGO.svg"
-      />
-      
-      <div className="min-h-screen bg-background">
-        {/* Hero Section */}
-        <section className="border-b border-border/60 bg-gradient-to-b from-blue-50 to-blue-100 py-12 md:py-14">
-          <div className="relative container mx-auto px-4 text-center">
-            <div className="max-w-3xl mx-auto">
-              <div className="flex justify-center mb-4">
-                <Image
-                  src="/KMTCS-NEW-LOGO.svg"
-                  alt="KMTCS"
-                  width={170}
-                  height={60}
-                  className="h-10 md:h-12 w-auto"
-                />
-              </div>
-              
-              <h1 className="text-3xl md:text-5xl font-bold text-foreground mb-3 leading-tight">
+    <main className="min-h-screen bg-background">
+      <section className="border-b border-border/60 bg-gradient-to-b from-blue-50 to-blue-100/80">
+        <div className="container mx-auto px-4 py-12 md:py-16">
+          <div className="mx-auto max-w-3xl text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              <Badge variant="outline" className="mb-4 border-blue-200 bg-white/80 text-blue-700">
+                Public training schedule
+              </Badge>
+              <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-5xl">
                 Training Calendar
               </h1>
-              <p className="text-sm md:text-lg text-muted-foreground max-w-2xl mx-auto">
-                Upcoming KMTCS programs, dates, venues, and brochures.
+              <p className="mt-4 text-base text-muted-foreground md:text-lg">
+                Browse upcoming KMTCS programmes by date, venue, and brochure — or ask us to
+                schedule a private run for your team.
               </p>
-            </div>
+            </motion.div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Calendar Section */}
-        <section className="py-8 md:py-16">
-          <div className="container mx-auto px-4">
-            <div className="max-w-7xl mx-auto">
-              {/* Custom Calendar */}
-              <div className="bg-card rounded-2xl shadow-sm border border-border/70 p-4 md:p-6 mb-8">
-                <div className="w-full">
-                  <CustomCalendar />
-                </div>
+      <section className="container mx-auto px-4 py-8 md:py-12">
+        <CustomCalendar />
+
+        <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <Card className="border-border/70 shadow-sm">
+            <CardContent className="flex h-full flex-col p-5 md:p-6">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                <FiDownload className="h-5 w-5" />
               </div>
+              <h2 className="text-lg font-semibold text-foreground">Subscribe to calendar</h2>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
+                Download the iCal feed and keep KMTCS public sessions in your own calendar app.
+              </p>
+              <Button asChild className="mt-5 w-full" size="lg">
+                <a href="/api/calendar-feed" target="_blank" rel="noopener noreferrer">
+                  <FiCalendar className="mr-2 h-4 w-4" />
+                  Download iCal feed
+                </a>
+              </Button>
+            </CardContent>
+          </Card>
 
-              {/* Calendar Options */}
-              <div className="grid lg:grid-cols-2 gap-5 md:gap-6">
-                {/* Subscribe to Calendar */}
-                <div className="bg-card rounded-2xl shadow-sm border border-border/70 p-5 md:p-6">
-                  <div className="flex items-center mb-4 md:mb-6">
-                    <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4">
-                      <svg className="w-6 h-6 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h3 className="text-lg md:text-xl font-bold text-foreground">
-                        Subscribe to Calendar
-                      </h3>
-                    </div>
-                  </div>
-                  
-                  <p className="text-muted-foreground mb-5 text-sm leading-relaxed">
-                    Add KMTCS sessions to your personal calendar.
-                  </p>
-                  
-                  <div className="space-y-4">
-                    <a 
-                      href="/api/calendar-feed" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center w-full px-6 py-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors text-base font-medium"
-                    >
-                      <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                      </svg>
-                      Download iCal Feed
-                    </a>
-                  </div>
-                </div>
-
-                {/* Contact for Custom Training */}
-                <div className="bg-card rounded-2xl shadow-sm border border-border/70 p-5 md:p-6">
-                  <div className="flex items-center mb-4 md:mb-6">
-                    <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4">
-                      <svg className="w-6 h-6 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h3 className="text-lg md:text-xl font-bold text-foreground">
-                        Contact for Custom Training
-                      </h3>
-                    </div>
-                  </div>
-                  
-                  <p className="text-muted-foreground mb-5 text-sm leading-relaxed">
-                    Need an in-house program for your team?
-                  </p>
-                  
-                  <div className="space-y-4">
-                    <a 
-                      href="/contact" 
-                      className="inline-flex items-center justify-center w-full px-6 py-4 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors text-base font-medium"
-                    >
-                      <svg className="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                      </svg>
-                      Contact Us for Custom Training
-                    </a>
-                    
-                  </div>
-                </div>
+          <Card className="border-border/70 shadow-sm">
+            <CardContent className="flex h-full flex-col p-5 md:p-6">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                <FiMessageSquare className="h-5 w-5" />
               </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </>
+              <h2 className="text-lg font-semibold text-foreground">Custom / in-house training</h2>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
+                Need a private programme, different dates, or on-site delivery? Tell us what your
+                team needs.
+              </p>
+              <Button asChild className="mt-5 w-full" size="lg" variant="outline">
+                <Link href="/contact">Contact us</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <ContactCTA />
+    </main>
   );
-} 
+}

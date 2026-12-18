@@ -2,6 +2,12 @@
 
 import { useState } from 'react';
 import { createEnquiry } from '@/app/services/enquiryService';
+import { logger } from '@/app/lib/logger';
+import ServiceDetailShell, {
+  ServiceInfoCard,
+} from '@/app/components/services/ServiceDetailShell';
+import { Badge } from '@/app/components/ui/badge';
+import { Button } from '@/app/components/ui/button';
 
 interface ConsultingService {
   id: string;
@@ -18,6 +24,9 @@ interface ConsultingService {
   created_at: string;
 }
 
+const fieldClass =
+  'w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground shadow-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
 export default function ConsultingClient({ service }: { service: ConsultingService }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -25,7 +34,7 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
     phone: '',
     company: '',
     message: '',
-    status: 'new' as const
+    status: 'new' as const,
   });
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -45,7 +54,7 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
       await createEnquiry({
         ...formData,
         message: inquiryMessage,
-        status: 'new'
+        status: 'new',
       });
       setStatus('success');
       setFormData({
@@ -54,10 +63,10 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
         phone: '',
         company: '',
         message: '',
-        status: 'new'
+        status: 'new',
       });
     } catch (error) {
-      console.error('Error submitting enquiry:', error);
+      logger.error('Error submitting enquiry:', error);
       setStatus('error');
       setErrorMessage('Failed to send message. Please try again later.');
     }
@@ -65,9 +74,9 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }));
   };
 
@@ -85,7 +94,7 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
           description: service.description,
           price: service.price,
           serviceId: service.id,
-          serviceType: 'consulting'
+          serviceType: 'consulting',
         }),
       });
 
@@ -94,228 +103,158 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
         window.location.href = url;
       }
     } catch (error) {
-      console.error('Error creating checkout session:', error);
+      logger.error('Error creating checkout session:', error);
     }
   };
 
-  if (status === 'success') {
-    return (
-      <div className="container mx-auto px-4 py-12">
-        <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
-          <h2 className="text-2xl font-semibold text-green-800 mb-4">Message Sent Successfully!</h2>
-          <p className="text-green-700 mb-6">Thank you for your inquiry. We will get back to you soon.</p>
-          <button
-            onClick={() => setStatus('idle')}
-            className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition-colors"
-          >
-            Send Another Message
-          </button>
+  const enquiryForm = (
+    <div className="space-y-5">
+      {service.price ? (
+        <div className="space-y-3">
+          <p className="text-2xl font-bold text-foreground">RM {service.price.toFixed(2)}</p>
+          <Button type="button" className="w-full" size="lg" onClick={handlePayment}>
+            Book now
+          </Button>
         </div>
-      </div>
-    );
-  }
+      ) : null}
 
-  return (
-    <div className="container mx-auto px-4 py-12">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-          <div className="p-8">
-            {/* Header Section */}
-            <div className="flex items-center justify-between mb-6">
-              <span className="px-4 py-2 rounded-full text-sm font-semibold bg-orange-100 text-orange-800">
-                Consulting Service
-              </span>
-              {service.price && (
-                <span className="text-2xl font-bold text-blue-600">
-                  RM {service.price.toFixed(2)}
-                </span>
-              )}
-            </div>
-            
-            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
-              {service.title}
-            </h1>
-            
-            {/* Description */}
-            <div className="prose prose-lg max-w-none mb-8">
-              <p className="text-gray-600 leading-relaxed">
-                {service.description}
-              </p>
-            </div>
-
-            {/* Key Information Badges */}
-            <div className="flex flex-wrap gap-4 mb-8">
-              {service.duration && (
-                <div className="bg-orange-100 text-orange-800 text-sm font-semibold px-4 py-2 rounded-full">
-                  Duration: {service.duration}
-                </div>
-              )}
-            </div>
-
-            {/* Service Objectives */}
-            {service.objectives && Array.isArray(service.objectives) && service.objectives.length > 0 && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Service Objectives</h3>
-                <div className="bg-orange-50 p-6 rounded-lg">
-                  <ul className="space-y-3">
-                    {service.objectives.map((objective, index) => (
-                      <li key={index} className="flex items-start">
-                        <span className="text-orange-600 mr-3 mt-1">•</span>
-                        <span className="text-gray-700 leading-relaxed">{objective}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {/* Target Audience */}
-            {service.target_audience && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Target Audience</h3>
-                <div className="bg-gray-50 p-6 rounded-lg">
-                  <p className="text-gray-700 leading-relaxed">{service.target_audience}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Service Deliverables */}
-            {service.deliverables && Array.isArray(service.deliverables) && service.deliverables.length > 0 && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Service Deliverables</h3>
-                <div className="bg-blue-50 p-6 rounded-lg">
-                  <ul className="space-y-3">
-                    {service.deliverables.map((deliverable, index) => (
-                      <li key={index} className="flex items-start">
-                        <span className="text-blue-600 mr-3 mt-1">📋</span>
-                        <span className="text-gray-700 leading-relaxed">{deliverable}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {/* Methodology */}
-            {service.methodology && (
-              <div className="mb-8">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">Our Approach</h3>
-                <div className="bg-purple-50 p-6 rounded-lg">
-                  <p className="text-gray-700 leading-relaxed">{service.methodology}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Payment and Enquiry Section */}
-            <div className="bg-gray-50 p-6 rounded-lg">
-              {service.price && (
-                <div className="mb-8">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-4">RM {service.price.toFixed(2)}</h3>
-                  <button 
-                    onClick={handlePayment}
-                    className="w-full bg-orange-600 text-white px-8 py-3 rounded-md font-semibold hover:bg-orange-700 transition-colors"
-                  >
-                    Book Now
-                  </button>
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <h3 className="text-2xl font-bold text-gray-900 mb-4">
-                  {service.price ? 'Have a Question?' : 'Request a Quote'}
-                </h3>
-                <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                    Name *
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                    placeholder="Your Name"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                    placeholder="Your Email"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    id="phone"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                    placeholder="Your Phone (Optional)"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="company" className="block text-sm font-medium text-gray-700 mb-1">
-                    Company
-                  </label>
-                  <input
-                    type="text"
-                    id="company"
-                    name="company"
-                    value={formData.company}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                    placeholder="Your Company (Optional)"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-1">
-                    Message *
-                  </label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    required
-                    rows={4}
-                    value={formData.message}
-                    onChange={handleChange}
-                    className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-                    placeholder="Your Message"
-                  />
-                </div>
-                {status === 'error' && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md">
-                    {errorMessage}
-                  </div>
-                )}
-                <button
-                  type="submit"
-                  disabled={status === 'submitting'}
-                  className={`w-full bg-green-600 text-white px-8 py-3 rounded-md font-semibold hover:bg-green-700 transition-colors ${
-                    status === 'submitting' ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
-                  {status === 'submitting' ? 'Sending...' : 'Send Inquiry'}
-                </button>
-              </form>
-            </div>
+      {status === 'success' ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
+          <h3 className="font-semibold text-emerald-900">Message sent</h3>
+          <p className="mt-1 text-sm text-emerald-800">
+            Thank you for your inquiry. We will get back to you soon.
+          </p>
+          <Button className="mt-4" variant="outline" onClick={() => setStatus('idle')}>
+            Send another message
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <h3 className="text-lg font-semibold text-foreground">
+              {service.price ? 'Have a question?' : 'Request a quote'}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Share your requirements and we will follow up shortly.
+            </p>
           </div>
-        </div>
-      </div>
+          <input
+            type="text"
+            name="name"
+            required
+            value={formData.name}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Name *"
+          />
+          <input
+            type="email"
+            name="email"
+            required
+            value={formData.email}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Email *"
+          />
+          <input
+            type="tel"
+            name="phone"
+            value={formData.phone}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Phone (optional)"
+          />
+          <input
+            type="text"
+            name="company"
+            value={formData.company}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Company (optional)"
+          />
+          <textarea
+            name="message"
+            required
+            rows={4}
+            value={formData.message}
+            onChange={handleChange}
+            className={fieldClass}
+            placeholder="Message *"
+          />
+          {status === 'error' && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {errorMessage}
+            </div>
+          )}
+          <Button type="submit" className="w-full" size="lg" disabled={status === 'submitting'}>
+            {status === 'submitting' ? 'Sending…' : 'Send inquiry'}
+          </Button>
+        </form>
+      )}
     </div>
   );
-} 
+
+  return (
+    <ServiceDetailShell
+      tone="slate"
+      backHref="/services/consulting"
+      backLabel="All consulting services"
+      badgeLabel="Consulting Service"
+      title={service.title}
+      description={service.description}
+      priceLabel={
+        service.price ? (
+          <span className="text-xl font-bold text-slate-800">RM {service.price.toFixed(2)}</span>
+        ) : null
+      }
+      meta={
+        service.duration ? <Badge variant="secondary">Duration: {service.duration}</Badge> : null
+      }
+      aside={enquiryForm}
+    >
+      {service.objectives &&
+      Array.isArray(service.objectives) &&
+      service.objectives.length > 0 ? (
+        <ServiceInfoCard title="Service objectives" tone="blue">
+          <ul className="space-y-2">
+            {service.objectives.map((objective, index) => (
+              <li key={index} className="flex gap-2">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                <span>{objective}</span>
+              </li>
+            ))}
+          </ul>
+        </ServiceInfoCard>
+      ) : null}
+
+      {service.target_audience ? (
+        <ServiceInfoCard title="Target audience">{service.target_audience}</ServiceInfoCard>
+      ) : null}
+
+      {service.deliverables &&
+      Array.isArray(service.deliverables) &&
+      service.deliverables.length > 0 ? (
+        <ServiceInfoCard title="Service deliverables" tone="blue">
+          <ul className="space-y-2">
+            {service.deliverables.map((deliverable, index) => (
+              <li key={index} className="flex gap-2">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-500" />
+                <span>{deliverable}</span>
+              </li>
+            ))}
+          </ul>
+        </ServiceInfoCard>
+      ) : null}
+
+      {service.methodology ? (
+        <ServiceInfoCard title="Our approach" tone="amber">
+          {service.methodology}
+        </ServiceInfoCard>
+      ) : null}
+
+      {service.service_contents ? (
+        <ServiceInfoCard title="Service contents">{service.service_contents}</ServiceInfoCard>
+      ) : null}
+    </ServiceDetailShell>
+  );
+}

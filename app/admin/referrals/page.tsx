@@ -35,6 +35,7 @@ import {
   adminFieldClass,
 } from '@/app/components/admin/AdminUI';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
+import { SwapPanel } from '@/app/components/motion/transitions';
 import { logger } from '@/app/lib/logger';
 import {
   Select,
@@ -287,6 +288,7 @@ function PartnerLinkModeFields({
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               International price
+              {intlCurrency === 'usd' ? ' (USD)' : intlCurrency === 'myr' ? ' (MYR)' : ''}
             </label>
             <input
               type="number"
@@ -294,7 +296,7 @@ function PartnerLinkModeFields({
               step="0.01"
               value={intlPrice}
               onChange={(e) => onIntlPriceChange(e.target.value)}
-              placeholder="Optional"
+              placeholder={intlCurrency === 'usd' ? 'e.g. 1500 USD' : 'Optional'}
               className={adminFieldClass}
             />
           </div>
@@ -783,6 +785,7 @@ export default function AdminReferralsPage() {
         </button>
       </div>
 
+      <SwapPanel id={activeTab}>
       {activeTab === 'partners' && counts.pending > 0 ? (
         <AdminCallout icon={<ClockIcon className="h-5 w-5 text-amber-600" />}>
           <p className="font-medium">
@@ -1428,6 +1431,7 @@ export default function AdminReferralsPage() {
           </aside>
         ) : null}
       </div>
+      </SwapPanel>
 
       <AdminMobileSheet
         open={activeTab === 'leads' && Boolean(selectedLead)}

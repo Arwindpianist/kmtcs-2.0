@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FiMail, FiPhone, FiSend } from 'react-icons/fi';
 import { createEnquiry, readReferralCodeFromLocation } from '@/app/services/enquiryService';
@@ -8,6 +8,17 @@ import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { logger } from '@/app/lib/logger';
+
+function buildTrainingEnquiryMessage() {
+  if (typeof window === 'undefined') return '';
+  const params = new URLSearchParams(window.location.search);
+  const training = params.get('training')?.trim();
+  if (!training) return '';
+  const date = params.get('date')?.trim();
+  return date
+    ? `I'd like to enquire about "${training}" scheduled for ${date}.`
+    : `I'd like to enquire about "${training}".`;
+}
 
 export default function ContactPageClient() {
   const [formData, setFormData] = useState({
@@ -20,6 +31,12 @@ export default function ContactPageClient() {
   });
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    const prefills = buildTrainingEnquiryMessage();
+    if (!prefills) return;
+    setFormData((prev) => (prev.message ? prev : { ...prev, message: prefills }));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

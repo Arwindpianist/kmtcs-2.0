@@ -1,8 +1,25 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiCalendar, FiClock, FiMapPin, FiPaperclip, FiX, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  FiArrowRight,
+  FiCalendar,
+  FiChevronDown,
+  FiChevronLeft,
+  FiChevronRight,
+  FiClock,
+  FiDownload,
+  FiExternalLink,
+  FiMapPin,
+  FiPaperclip,
+  FiX,
+} from 'react-icons/fi';
+import CourseContentsDisplay from '@/app/components/CourseContentsDisplay';
+import { Badge } from '@/app/components/ui/badge';
+import { Button } from '@/app/components/ui/button';
+import { Card, CardContent } from '@/app/components/ui/card';
 
 interface CalendarEvent {
   id: string;
@@ -46,60 +63,277 @@ interface DayData {
   events: CalendarEvent[];
 }
 
-const EVENT_TONES = [
+type EventTone = {
+  key: string;
+  dot: string;
+  bar: string;
+  chip: string;
+  text: string;
+  soft: string;
+  ring: string;
+};
+
+/** Distinct programme colours (no purple wash). Assigned stably per training group. */
+const PROGRAMME_TONES: Omit<EventTone, 'key'>[] = [
   {
-    dot: 'bg-blue-500',
+    dot: 'bg-blue-600',
+    bar: 'bg-blue-600',
     chip: 'bg-blue-50 border-blue-200 hover:bg-blue-100',
-    text: 'text-blue-900',
-    subtle: 'text-blue-700',
+    text: 'text-blue-950',
+    soft: 'bg-blue-50 border-blue-200',
+    ring: 'ring-blue-200',
   },
   {
-    dot: 'bg-indigo-500',
-    chip: 'bg-indigo-50 border-indigo-200 hover:bg-indigo-100',
-    text: 'text-indigo-900',
-    subtle: 'text-indigo-700',
+    dot: 'bg-emerald-600',
+    bar: 'bg-emerald-600',
+    chip: 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100',
+    text: 'text-emerald-950',
+    soft: 'bg-emerald-50 border-emerald-200',
+    ring: 'ring-emerald-200',
   },
   {
-    dot: 'bg-violet-500',
-    chip: 'bg-violet-50 border-violet-200 hover:bg-violet-100',
-    text: 'text-violet-900',
-    subtle: 'text-violet-700',
+    dot: 'bg-amber-500',
+    bar: 'bg-amber-500',
+    chip: 'bg-amber-50 border-amber-200 hover:bg-amber-100',
+    text: 'text-amber-950',
+    soft: 'bg-amber-50 border-amber-200',
+    ring: 'ring-amber-200',
   },
   {
-    dot: 'bg-slate-500',
+    dot: 'bg-rose-500',
+    bar: 'bg-rose-500',
+    chip: 'bg-rose-50 border-rose-200 hover:bg-rose-100',
+    text: 'text-rose-950',
+    soft: 'bg-rose-50 border-rose-200',
+    ring: 'ring-rose-200',
+  },
+  {
+    dot: 'bg-cyan-600',
+    bar: 'bg-cyan-600',
+    chip: 'bg-cyan-50 border-cyan-200 hover:bg-cyan-100',
+    text: 'text-cyan-950',
+    soft: 'bg-cyan-50 border-cyan-200',
+    ring: 'ring-cyan-200',
+  },
+  {
+    dot: 'bg-orange-500',
+    bar: 'bg-orange-500',
+    chip: 'bg-orange-50 border-orange-200 hover:bg-orange-100',
+    text: 'text-orange-950',
+    soft: 'bg-orange-50 border-orange-200',
+    ring: 'ring-orange-200',
+  },
+  {
+    dot: 'bg-teal-600',
+    bar: 'bg-teal-600',
+    chip: 'bg-teal-50 border-teal-200 hover:bg-teal-100',
+    text: 'text-teal-950',
+    soft: 'bg-teal-50 border-teal-200',
+    ring: 'ring-teal-200',
+  },
+  {
+    dot: 'bg-slate-600',
+    bar: 'bg-slate-600',
     chip: 'bg-slate-100 border-slate-300 hover:bg-slate-200',
-    text: 'text-slate-900',
-    subtle: 'text-slate-700',
+    text: 'text-slate-950',
+    soft: 'bg-slate-100 border-slate-300',
+    ring: 'ring-slate-300',
   },
 ];
 
-function toDateParam(value: Date) {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+function trainingKey(event: CalendarEvent) {
+  return (
+    event.training_snapshot?.training_id ||
+    `${event.title}::${event.location || ''}`.toLowerCase()
+  );
 }
 
-function getEventTone(eventId: string) {
-  const sum = eventId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return EVENT_TONES[sum % EVENT_TONES.length];
+function buildToneMap(keys: string[]) {
+  const unique = [...new Set(keys)].sort((a, b) => a.localeCompare(b));
+  const map = new Map<string, EventTone>();
+  unique.forEach((key, index) => {
+    map.set(key, {
+      key,
+      ...PROGRAMME_TONES[index % PROGRAMME_TONES.length],
+    });
+  });
+  return map;
+}
+
+function displayTitle(title: string) {
+  return title.replace(/\s+/g, ' ').trim();
+}
+
+/** Section labels used when admin calendar builds a composite event description. */
+const COMPOSITE_SECTION_LABELS =
+  'Learning Objectives|Course Contents|Target Audience|Methodology|Certification|HRDCorp Approval No';
+
+function normalizeOverviewProse(text: string) {
+  return text
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Calendar events often store a composite description (Overview + Learning Objectives + …).
+ * Training pages show structured fields separately — keep only the overview prose here.
+ */
+function extractOverviewText(
+  eventDescription?: string | null,
+  snapshotDescription?: string | null
+) {
+  const fromSnapshot = String(snapshotDescription || '')
+    .replace(/^\s*Overview\s*:\s*/i, '')
+    .trim();
+  if (fromSnapshot) {
+    return normalizeOverviewProse(stripCompositeSections(fromSnapshot));
+  }
+
+  const raw = String(eventDescription || '').trim();
+  if (!raw) return '';
+
+  const overviewMatch = raw.match(
+    new RegExp(
+      `^Overview:\\s*([\\s\\S]*?)(?=\\n\\n(?:${COMPOSITE_SECTION_LABELS}):|$)`,
+      'i'
+    )
+  );
+  if (overviewMatch?.[1]) {
+    return normalizeOverviewProse(overviewMatch[1]);
+  }
+
+  return normalizeOverviewProse(
+    stripCompositeSections(raw.replace(/^\s*Overview\s*:\s*/i, ''))
+  );
+}
+
+/** Drop labelled composite sections that are rendered separately in the modal. */
+function stripCompositeSections(text: string) {
+  if (!text) return '';
+  const cut = text.search(
+    new RegExp(`(?:^|\\n\\n)(?:${COMPOSITE_SECTION_LABELS})\\s*:`, 'i')
+  );
+  if (cut === -1) return text.trim();
+  return text.slice(0, cut).trim();
+}
+
+function isSameDate(date1: Date, date2: Date) {
+  return (
+    date1.getFullYear() === date2.getFullYear() &&
+    date1.getMonth() === date2.getMonth() &&
+    date1.getDate() === date2.getDate()
+  );
+}
+
+function spanDays(start: Date, end: Date) {
+  return Math.max(
+    1,
+    Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
+  );
+}
+
+function startOfDay(value: Date) {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+}
+
+type WeekSegment = {
+  event: CalendarEvent;
+  startCol: number;
+  endCol: number;
+  lane: number;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+};
+
+/** Build continuous bars for one week row (Sun–Sat), packed into non-overlapping lanes. */
+function buildWeekSegments(weekDays: DayData[], allEvents: CalendarEvent[]): WeekSegment[] {
+  if (weekDays.length < 7) return [];
+  const weekStart = startOfDay(weekDays[0].date);
+  const weekEnd = startOfDay(weekDays[6].date);
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const raw: Array<Omit<WeekSegment, 'lane'>> = [];
+
+  for (const event of allEvents) {
+    const eventStart = startOfDay(new Date(event.start_time));
+    const eventEnd = startOfDay(new Date(event.end_time));
+    if (eventEnd < weekStart || eventStart > weekEnd) continue;
+
+    const clippedStart = eventStart < weekStart ? weekStart : eventStart;
+    const clippedEnd = eventEnd > weekEnd ? weekEnd : eventEnd;
+    const startCol = Math.max(
+      0,
+      Math.min(6, Math.round((clippedStart.getTime() - weekStart.getTime()) / dayMs))
+    );
+    const endCol = Math.max(
+      0,
+      Math.min(6, Math.round((clippedEnd.getTime() - weekStart.getTime()) / dayMs))
+    );
+
+    raw.push({
+      event,
+      startCol,
+      endCol: Math.max(startCol, endCol),
+      continuesBefore: eventStart < weekStart,
+      continuesAfter: eventEnd > weekEnd,
+    });
+  }
+
+  raw.sort(
+    (a, b) =>
+      a.startCol - b.startCol ||
+      b.endCol - b.startCol - (a.endCol - a.startCol) ||
+      a.event.title.localeCompare(b.event.title)
+  );
+
+  const laneEnds: number[] = [];
+  const segments: WeekSegment[] = [];
+
+  for (const segment of raw) {
+    let lane = laneEnds.findIndex((endCol) => endCol < segment.startCol);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(segment.endCol);
+    } else {
+      laneEnds[lane] = segment.endCol;
+    }
+    segments.push({ ...segment, lane });
+  }
+
+  return segments;
 }
 
 export default function CustomCalendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [monthDirection, setMonthDirection] = useState<-1 | 0 | 1>(0);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [brochurePreviewError, setBrochurePreviewError] = useState(false);
+  const [showBrochurePreview, setShowBrochurePreview] = useState(false);
+  const [curriculumOpen, setCurriculumOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Add state for day event modal
-  const [dayModal, setDayModal] = useState<{date: Date, events: CalendarEvent[]} | null>(null);
+  const [dayModal, setDayModal] = useState<{ date: Date; events: CalendarEvent[] } | null>(null);
+  const [highlightEventId, setHighlightEventId] = useState<string | null>(null);
+  const calendarBoardRef = useRef<HTMLDivElement>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
-
   const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   useEffect(() => {
@@ -108,31 +342,20 @@ export default function CustomCalendar() {
 
   useEffect(() => {
     setBrochurePreviewError(false);
+    setShowBrochurePreview(false);
+    setCurriculumOpen(false);
   }, [selectedEvent?.id]);
 
   const fetchEvents = async () => {
     try {
       setLoading(true);
-
       const response = await fetch('/api/calendar-events?all=true', { cache: 'no-store' });
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch events');
-      }
-      
+      if (!response.ok) throw new Error('Failed to fetch events');
       const data = await response.json();
-      
       // Only use real events from API, never show sample/demo events
-      if (data.events && data.events.length > 0) {
-        setEvents(data.events);
-      } else {
-        // Empty calendar - show empty state
-        setEvents([]);
-      }
-      
+      setEvents(data.events && data.events.length > 0 ? data.events : []);
       setError(null);
     } catch {
-      // On error, show empty state instead of sample events
       setError('Failed to load calendar events');
       setEvents([]);
     } finally {
@@ -146,105 +369,139 @@ export default function CustomCalendar() {
     const firstDay = new Date(year, month, 1);
     const startDate = new Date(firstDay);
     startDate.setDate(startDate.getDate() - firstDay.getDay());
-    
+
     const days: DayData[] = [];
     const today = new Date();
-    
-    // Create a map of events for each day and include full multi-day spans.
     const dayEventMap: { [dayIndex: number]: CalendarEvent[] } = {};
-    
-    events.forEach(event => {
+
+    events.forEach((event) => {
       const start = new Date(event.start_time);
       const end = new Date(event.end_time);
-
       const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
       const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
 
       for (let i = 0; i < 42; i++) {
         const gridDate = new Date(startDate);
         gridDate.setDate(startDate.getDate() + i);
-
         const gridDay = new Date(gridDate.getFullYear(), gridDate.getMonth(), gridDate.getDate());
-        const inRange = gridDay >= startDay && gridDay <= endDay;
-
-        if (inRange) {
-          if (!dayEventMap[i]) {
-            dayEventMap[i] = [];
-          }
+        if (gridDay >= startDay && gridDay <= endDay) {
+          if (!dayEventMap[i]) dayEventMap[i] = [];
           dayEventMap[i].push(event);
         }
       }
     });
 
-
     for (let i = 0; i < 42; i++) {
-      const currentDate = new Date(startDate);
-      currentDate.setDate(startDate.getDate() + i);
-      
-      const dayEvents = dayEventMap[i] || [];
-      const isToday = currentDate.toDateString() === today.toDateString();
-      
-      
+      const cellDate = new Date(startDate);
+      cellDate.setDate(startDate.getDate() + i);
       days.push({
-        date: currentDate,
-        day: currentDate.getDate(),
-        month: currentDate.getMonth(),
-        year: currentDate.getFullYear(),
-        isCurrentMonth: currentDate.getMonth() === month,
-        isToday,
-        events: dayEvents,
+        date: cellDate,
+        day: cellDate.getDate(),
+        month: cellDate.getMonth(),
+        year: cellDate.getFullYear(),
+        isCurrentMonth: cellDate.getMonth() === month,
+        isToday: cellDate.toDateString() === today.toDateString(),
+        events: dayEventMap[i] || [],
       });
     }
-    
+
     return days;
   };
 
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('en-US', { 
-      hour: 'numeric', 
+  const formatTime = (dateString: string) =>
+    new Date(dateString).toLocaleTimeString('en-US', {
+      hour: 'numeric',
       minute: '2-digit',
-      hour12: true 
+      hour12: true,
     });
-  };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-GB');
-  };
-
-  // Helper function to compare dates without time components
-  const isSameDate = (date1: Date, date2: Date) => {
-    return date1.getFullYear() === date2.getFullYear() &&
-           date1.getMonth() === date2.getMonth() &&
-           date1.getDate() === date2.getDate();
-  };
+  const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('en-GB');
 
   const nextMonth = () => {
+    setMonthDirection(1);
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
   };
 
   const prevMonth = () => {
+    setMonthDirection(-1);
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
   };
 
   const goToToday = () => {
+    setMonthDirection(0);
     setCurrentDate(new Date());
+    scrollToCalendar();
   };
 
+  const scrollToCalendar = () => {
+    // Defer so month state can paint before scrolling into view
+    window.setTimeout(() => {
+      calendarBoardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const flashEvent = (eventId: string) => {
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    setHighlightEventId(eventId);
+    highlightTimerRef.current = setTimeout(() => setHighlightEventId(null), 2800);
+  };
+
+  /** Jump month, scroll board into view, flash bar, optionally open details after highlight lands. */
+  const jumpToEvent = (event: CalendarEvent, options?: { open?: boolean }) => {
+    const eventDate = new Date(event.start_time);
+    setMonthDirection(0);
+    setCurrentDate(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
+    flashEvent(event.id);
+    scrollToCalendar();
+    if (options?.open) {
+      // Give the scroll + highlight a beat so the user sees where the session sits
+      window.setTimeout(() => setSelectedEvent(event), 700);
+    }
+  };
+
+  const jumpToDate = (dateValue: string, eventId?: string) => {
+    const eventDate = new Date(dateValue);
+    setMonthDirection(0);
+    setCurrentDate(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
+    if (eventId) flashEvent(eventId);
+    scrollToCalendar();
+  };
+
+  const shortDuration = (event: CalendarEvent) => {
+    const daysCount = spanDays(new Date(event.start_time), new Date(event.end_time));
+    return daysCount > 1 ? `${daysCount}d` : '1d';
+  };
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, []);
+
   const days = getDaysInMonth(currentDate);
-  const upcomingEvents = useMemo(
-    () =>
-      [...events]
-        .filter((event) => new Date(event.end_time) >= new Date())
-        .sort((firstEvent, secondEvent) => new Date(firstEvent.start_time).getTime() - new Date(secondEvent.start_time).getTime())
-        .slice(0, 6),
+  const weeks = useMemo(() => {
+    const rows: DayData[][] = [];
+    for (let index = 0; index < days.length; index += 7) {
+      const week = days.slice(index, index + 7);
+      // Drop leading/trailing weeks that sit fully outside the visible month
+      if (week.some((day) => day.isCurrentMonth)) rows.push(week);
+    }
+    return rows;
+  }, [days]);
+
+  const toneMap = useMemo(
+    () => buildToneMap(events.map((event) => trainingKey(event))),
     [events]
   );
+
+  const getTone = (event: CalendarEvent) =>
+    toneMap.get(trainingKey(event)) || { key: 'default', ...PROGRAMME_TONES[0] };
+
   const groupedTrainings = useMemo(() => {
     const grouped = new Map<
       string,
       {
+        key: string;
         title: string;
         dates: Array<{ id: string; start_time: string; end_time: string }>;
         location?: string;
@@ -252,16 +509,12 @@ export default function CustomCalendar() {
     >();
 
     const sorted = [...events].sort(
-      (firstEvent, secondEvent) =>
-        new Date(firstEvent.start_time).getTime() - new Date(secondEvent.start_time).getTime()
+      (a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
     );
 
     for (const event of sorted) {
-      const key =
-        event.training_snapshot?.training_id ||
-        `${event.title}::${event.location || ''}`.toLowerCase();
+      const key = trainingKey(event);
       const existing = grouped.get(key);
-
       if (existing) {
         existing.dates.push({
           id: event.id,
@@ -270,16 +523,10 @@ export default function CustomCalendar() {
         });
         continue;
       }
-
       grouped.set(key, {
+        key,
         title: event.title,
-        dates: [
-          {
-            id: event.id,
-            start_time: event.start_time,
-            end_time: event.end_time,
-          },
-        ],
+        dates: [{ id: event.id, start_time: event.start_time, end_time: event.end_time }],
         location: event.location,
       });
     }
@@ -287,586 +534,919 @@ export default function CustomCalendar() {
     return Array.from(grouped.values());
   }, [events]);
 
+  const monthAgenda = useMemo(() => {
+    const month = currentDate.getMonth();
+    const year = currentDate.getFullYear();
+    return [...events]
+      .filter((event) => {
+        const start = new Date(event.start_time);
+        const end = new Date(event.end_time);
+        // overlaps current month
+        const monthStart = new Date(year, month, 1);
+        const monthEnd = new Date(year, month + 1, 0, 23, 59, 59);
+        return start <= monthEnd && end >= monthStart;
+      })
+      .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+  }, [events, currentDate]);
+
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
-        <div className="text-red-600 mb-4">
-          <FiCalendar className="w-12 h-12 mx-auto" />
-        </div>
-        <h3 className="text-lg font-semibold text-red-800 mb-2">Calendar Error</h3>
-        <p className="text-red-600">{error}</p>
-        <button 
-          onClick={fetchEvents}
-          className="mt-4 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-        >
-          Try Again
-        </button>
-      </div>
+      <Card className="border-rose-200 bg-rose-50/60 shadow-sm">
+        <CardContent className="py-10 text-center">
+          <FiCalendar className="mx-auto mb-3 h-10 w-10 text-rose-500" />
+          <h3 className="text-lg font-semibold text-rose-900">Calendar unavailable</h3>
+          <p className="mt-1 text-sm text-rose-700">{error}</p>
+          <Button className="mt-5" variant="outline" onClick={fetchEvents}>
+            Try again
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
+  const durationLabel = (event: CalendarEvent) => {
+    const explicit = (event.duration || event.training_snapshot?.duration || '').trim();
+    if (explicit) return explicit;
+    const daysCount = spanDays(new Date(event.start_time), new Date(event.end_time));
+    return daysCount > 1 ? `${daysCount} days` : '1 day';
+  };
+
   return (
-    <div className="w-full max-w-7xl mx-auto bg-white rounded-xl border border-slate-200 overflow-hidden relative">
-      <div className="border-b border-slate-200 bg-slate-50 p-4 md:p-5">
-        <h3 className="text-base md:text-lg font-semibold text-slate-900 mb-2">Training Schedules</h3>
-        <p className="text-xs text-slate-600 mb-3">
-          Consolidated by training. Click any date to jump the calendar to that month.
-        </p>
-        {groupedTrainings.length > 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
-              {groupedTrainings.map((group) => (
-                <div
-                  key={`group-${group.title}`}
-                  className="rounded-lg border border-slate-200 bg-slate-50 p-2.5"
-                >
-                  <p className="text-sm font-semibold text-slate-900 line-clamp-1">{group.title}</p>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
-                    {group.dates.length} session{group.dates.length > 1 ? 's' : ''}
-                    {group.location ? ` · ${group.location}` : ''}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {group.dates.map((dateItem) => (
-                      <button
-                        key={dateItem.id}
-                        type="button"
-                        onClick={() => {
-                          const eventDate = new Date(dateItem.start_time);
-                          setCurrentDate(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
-                        }}
-                        className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
-                      >
-                        {new Date(dateItem.start_time).toLocaleDateString('en-GB')}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-gray-500">No training schedules published yet.</p>
-        )}
+    <div className="relative mx-auto w-full max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="secondary">
+          {groupedTrainings.length} programme{groupedTrainings.length === 1 ? '' : 's'}
+        </Badge>
+        <Badge variant="outline">
+          {events.length} session{events.length === 1 ? '' : 's'}
+        </Badge>
+        <Badge variant="outline">
+          {monthAgenda.length} this month
+        </Badge>
       </div>
 
-      {/* Calendar Header */}
-      <div className="bg-[#0f172a] text-white p-2 md:p-3">
-        <div className="flex items-center justify-between">
-          <button
+      {/* Colour legend — tap jumps to first session */}
+      {groupedTrainings.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {groupedTrainings.map((group) => {
+            const tone = toneMap.get(group.key) || { ...PROGRAMME_TONES[0], key: group.key };
+            const first = group.dates[0];
+            return (
+              <button
+                key={`legend-${group.key}`}
+                type="button"
+                onClick={() => {
+                  if (!first) return;
+                  const match = events.find((event) => event.id === first.id);
+                  if (match) jumpToEvent(match);
+                  else jumpToDate(first.start_time, first.id);
+                }}
+                className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-left text-xs font-medium transition-transform hover:-translate-y-0.5 ${tone.soft} ${tone.text}`}
+                title={`Jump to ${group.title}`}
+              >
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${tone.dot}`} />
+                <span className="truncate">{displayTitle(group.title)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <Card
+        ref={calendarBoardRef}
+        className="scroll-mt-28 overflow-hidden border-border/70 shadow-sm hover:translate-y-0 hover:shadow-sm"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-gradient-to-b from-slate-50 to-white px-3 py-3 md:px-5">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
             onClick={prevMonth}
-            className="p-1 md:p-2 hover:bg-white/10 rounded-xl transition-all duration-200 hover:scale-105"
             aria-label="Previous month"
+            className="rounded-xl"
           >
-            <FiChevronLeft className="w-4 h-4 md:w-5 md:h-5" />
-          </button>
-          <div className="flex flex-col items-center">
-            <h2 className="text-base md:text-xl font-semibold text-center">
+            <FiChevronLeft className="h-4 w-4" />
+          </Button>
+          <div className="text-center">
+            <h2 className="text-lg font-semibold text-foreground md:text-xl">
               {months[currentDate.getMonth()]} {currentDate.getFullYear()}
             </h2>
             <button
+              type="button"
               onClick={goToToday}
-              className="mt-1 px-2 py-0.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs md:text-sm font-medium transition-colors"
+              className="mt-0.5 text-xs font-medium text-blue-700 hover:underline"
             >
-              Today
+              Jump to today
             </button>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
             onClick={nextMonth}
-            className="p-1 md:p-2 hover:bg-white/10 rounded-xl transition-all duration-200 hover:scale-105"
             aria-label="Next month"
+            className="rounded-xl"
           >
-            <FiChevronRight className="w-4 h-4 md:w-5 md:h-5" />
-          </button>
+            <FiChevronRight className="h-4 w-4" />
+          </Button>
         </div>
-      </div>
-      {/* Days of Week Header */}
-      <div className="grid grid-cols-7 bg-slate-50 border-b border-slate-200">
-        {daysOfWeek.map(day => (
-          <div key={day} className="p-1 md:p-2 text-center text-[10px] md:text-xs font-semibold text-gray-600 uppercase tracking-wide">
-            {day}
+
+        {/* Mobile: compact month grid + session list */}
+        <div className="md:hidden">
+          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/90">
+            {daysOfWeek.map((day) => (
+              <div
+                key={`m-dow-${day}`}
+                className="px-0.5 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+              >
+                {day.slice(0, 1)}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {/* Calendar Grid */}
-      <div className="grid grid-cols-7 gap-px bg-slate-200">
-        {days.map((day, index) => (
-          <div
-            key={index}
-            className={`min-h-[62px] sm:min-h-[82px] md:min-h-[96px] lg:min-h-[106px] p-0.5 sm:p-1 md:p-2 border-r border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${
-              !day.isCurrentMonth ? 'bg-slate-50/60' : 'bg-white'
-            } ${day.isToday ? 'bg-slate-100 border-slate-300 ring-1 ring-slate-300' : ''}`}
-            style={{ position: 'relative' }}
-            onClick={() => {
-              if (day.events.length > 0) {
-                setDayModal({ date: day.date, events: day.events });
-              }
-            }}
-          >
-            <div className={`text-[11px] md:text-xs font-semibold mb-1 md:mb-2 ${
-              !day.isCurrentMonth ? 'text-gray-400' : 
-              day.isToday ? 'text-blue-600' : 'text-gray-900'
-            }`}>
-              {day.day}
-              {day.events.length > 0 && (
-                <div className={`w-1.5 h-1.5 md:w-2 md:h-2 rounded-full mt-0.5 mx-auto ${
-                  day.isToday ? 'bg-indigo-600' : 'bg-indigo-400'
-                }`}></div>
-              )}
-            </div>
-            {/* Events Container */}
-            <div className="space-y-0.5 relative">
-              {day.events.slice(0, 2).map((event, idx) => {
-                const eventStart = new Date(event.start_time);
-                const eventEnd = new Date(event.end_time);
-                const isMultiDay = eventStart.toDateString() !== eventEnd.toDateString();
-                const isTodayEvent = day.isToday;
-                const isEventStartDay = isSameDate(day.date, eventStart);
-                const isEventEndDay = isSameDate(day.date, eventEnd);
-                const tone = getEventTone(event.id);
+          <div className="border-b border-slate-200">
+            {weeks.map((weekDays, weekIndex) => (
+              <div key={`m-week-${weekIndex}`} className="grid grid-cols-7">
+                {weekDays.map((day) => {
+                  const dayTones = day.isCurrentMonth
+                    ? day.events.slice(0, 3).map((event) => getTone(event))
+                    : [];
+                  const hasHighlight = day.events.some((event) => event.id === highlightEventId);
+                  return (
+                    <button
+                      key={`m-day-${day.date.toISOString()}`}
+                      type="button"
+                      onClick={() => {
+                        if (day.events.length === 1) {
+                          jumpToEvent(day.events[0], { open: true });
+                        } else if (day.events.length > 1) {
+                          setDayModal({ date: day.date, events: day.events });
+                          scrollToCalendar();
+                        }
+                      }}
+                      className={`relative flex min-h-[3.35rem] flex-col items-center gap-1 border-r border-b border-slate-100 px-0.5 py-1.5 last:border-r-0 ${
+                        !day.isCurrentMonth
+                          ? 'bg-slate-50/80 text-slate-400'
+                          : 'bg-white text-slate-800'
+                      } ${day.isToday ? 'bg-blue-50/70' : ''} ${
+                        hasHighlight ? 'ring-2 ring-inset ring-blue-300' : ''
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${
+                          day.isToday ? 'bg-blue-600 text-white' : ''
+                        }`}
+                      >
+                        {day.day}
+                      </span>
+                      {dayTones.length > 0 ? (
+                        <span className="flex items-center justify-center gap-0.5">
+                          {dayTones.map((tone, index) => (
+                            <span
+                              key={`${day.date.toISOString()}-dot-${index}`}
+                              className={`h-1.5 w-1.5 rounded-full ${tone.dot}`}
+                            />
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="h-1.5" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+
+          {monthAgenda.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {monthAgenda.map((event) => {
+                const tone = getTone(event);
+                const start = new Date(event.start_time);
+                const end = new Date(event.end_time);
+                const multi = !isSameDate(start, end);
+                const active = highlightEventId === event.id;
+                return (
+                  <li key={`mobile-${event.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => jumpToEvent(event, { open: true })}
+                      className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${
+                        active ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${tone.dot}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug text-slate-900">
+                          {displayTitle(event.title)}
+                        </span>
+                        <span className="mt-1 block text-xs text-slate-500">
+                          {multi
+                            ? `${formatDate(event.start_time)} → ${formatDate(event.end_time)}`
+                            : formatDate(event.start_time)}
+                          {event.location ? ` · ${event.location}` : ''}
+                          {` · ${durationLabel(event)}`}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              No sessions in {months[currentDate.getMonth()]}.
+            </p>
+          )}
+        </div>
+
+        {/* Desktop / tablet: week grid with continuous bars */}
+        <div className="hidden md:block">
+          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/90">
+            {daysOfWeek.map((day) => (
+              <div
+                key={day}
+                className="px-1 py-3 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:text-xs"
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${currentDate.getFullYear()}-${currentDate.getMonth()}`}
+              initial={{ opacity: 0, x: monthDirection * 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: monthDirection * -10 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="divide-y divide-slate-200"
+            >
+              {weeks.map((weekDays, weekIndex) => {
+                const segments = buildWeekSegments(weekDays, events);
+                const laneCount = segments.reduce(
+                  (max, segment) => Math.max(max, segment.lane + 1),
+                  0
+                );
+                const visibleLanes = Math.min(laneCount, 3);
+                const hasOverflow = laneCount > visibleLanes;
+                const dayHeaderH = 44;
+                const laneH = 34;
+                const barsTop = dayHeaderH;
+                const contentH =
+                  Math.max(visibleLanes, 1) * laneH + (hasOverflow ? 28 : 22);
+                // Taller weeks so the board reads as a calendar, not a flat strip
+                const weekHeight = Math.max(152, barsTop + contentH);
+
                 return (
                   <div
-                    key={event.id + '-' + idx}
-                    className={`border rounded px-1.5 py-0.5 md:px-2 md:py-1 cursor-pointer transition-colors text-[10px] md:text-xs shadow-sm ${tone.chip}`}
-                    style={{
-                      borderRadius: isMultiDay ? 
-                        (isEventStartDay ? '8px 0 0 8px' : isEventEndDay ? '0 8px 8px 0' : '0') : 
-                        '8px',
-                      zIndex: isMultiDay ? 10 : 1,
-                      height: '1.7em',
-                      overflow: 'hidden',
-                    }}
-                    title={`${event.title}${isMultiDay ? ` (${Math.max(1, Math.ceil((eventEnd.getTime() - eventStart.getTime()) / (1000 * 60 * 60 * 24)) + 1)} days)` : ''}${isTodayEvent ? ' (Today)' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedEvent(event);
-                    }}
+                    key={`week-${weekIndex}`}
+                    className="relative"
+                    style={{ minHeight: weekHeight }}
                   >
-                    <div className={`font-medium leading-tight ${tone.text}`}>
-                      {isEventStartDay ? (
-                        <div>
-                          <div className="font-semibold text-[10px] md:text-xs">
-                            {event.title.split(':')[0]}
+                    <div className="grid h-full grid-cols-7">
+                      {weekDays.map((day) => (
+                        <div
+                          key={day.date.toISOString()}
+                          className={`relative cursor-pointer border-r border-slate-100 last:border-r-0 ${
+                            !day.isCurrentMonth ? 'bg-slate-50/80' : 'bg-white'
+                          } ${day.isToday ? 'bg-blue-50/60' : ''}`}
+                          style={{ minHeight: weekHeight }}
+                          onClick={() => {
+                            if (day.events.length > 0) {
+                              setDayModal({ date: day.date, events: day.events });
+                            }
+                          }}
+                        >
+                          <div className="flex items-center justify-between px-2.5 pt-2.5">
+                            <span
+                              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full text-sm font-semibold ${
+                                day.isToday
+                                  ? 'bg-blue-600 text-white'
+                                  : !day.isCurrentMonth
+                                    ? 'text-slate-400'
+                                    : 'text-slate-800'
+                              }`}
+                            >
+                              {day.day}
+                            </span>
                           </div>
-                          {isMultiDay && (
-                            <div className={`text-[10px] md:text-xs mt-0.5 ${tone.subtle}`}>
-                              {Math.max(1, Math.ceil((eventEnd.getTime() - eventStart.getTime()) / (1000 * 60 * 60 * 24)) + 1)} day{Math.max(1, Math.ceil((eventEnd.getTime() - eventStart.getTime()) / (1000 * 60 * 60 * 24)) + 1) !== 1 ? 's' : ''}
-                            </div>
-                          )}
-                          {!event.all_day && (
-                            <div className="text-[10px] md:text-xs text-gray-600 mt-0.5">
-                              {formatTime(event.start_time)}
-                            </div>
-                          )}
-                          {(event.duration || event.training_snapshot?.duration) ? (
-                            <div className="text-[10px] md:text-xs text-slate-700 mt-0.5">
-                              {event.duration || event.training_snapshot?.duration}
-                            </div>
-                          ) : null}
                         </div>
-                      ) : (
-                        <div className="text-center text-gray-400">
-                          ...
-                        </div>
-                      )}
+                      ))}
+                    </div>
+
+                    <div
+                      className="pointer-events-none absolute inset-x-0"
+                      style={{ top: barsTop, height: contentH }}
+                    >
+                      {segments
+                        .filter((segment) => segment.lane < visibleLanes)
+                        .map((segment) => {
+                          const tone = getTone(segment.event);
+                          const label = displayTitle(segment.event.title);
+                          const span = segment.endCol - segment.startCol + 1;
+                          const showLabel = !segment.continuesBefore;
+                          const highlighted = highlightEventId === segment.event.id;
+                          const radius = segment.continuesBefore
+                            ? segment.continuesAfter
+                              ? '0'
+                              : '0 10px 10px 0'
+                            : segment.continuesAfter
+                              ? '10px 0 0 10px'
+                              : '10px';
+
+                          return (
+                            <button
+                              key={`${segment.event.id}-w${weekIndex}-l${segment.lane}`}
+                              type="button"
+                              title={label}
+                              className={`pointer-events-auto absolute overflow-hidden border text-left shadow-sm transition-all ${tone.chip} ${
+                                highlighted
+                                  ? `z-10 ring-2 ring-offset-1 ${tone.ring} scale-[1.02]`
+                                  : ''
+                              }`}
+                              style={{
+                                left: `calc(${(segment.startCol / 7) * 100}% + 5px)`,
+                                width: `calc(${(span / 7) * 100}% - 10px)`,
+                                top: segment.lane * laneH,
+                                height: laneH - 6,
+                                borderRadius: radius,
+                              }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedEvent(segment.event);
+                              }}
+                            >
+                              <span className={`absolute inset-y-0 left-0 w-1.5 ${tone.bar}`} />
+                              {showLabel ? (
+                                <span
+                                  className={`block truncate py-1.5 pl-3 pr-2 text-xs font-semibold leading-none ${tone.text}`}
+                                >
+                                  {label}
+                                  <span className="font-medium opacity-70">
+                                    {' '}
+                                    · {shortDuration(segment.event)}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="sr-only">{label}</span>
+                              )}
+                            </button>
+                          );
+                        })}
+
+                      {hasOverflow
+                        ? weekDays.map((day, dayCol) => {
+                            const hiddenCount = segments.filter(
+                              (segment) =>
+                                segment.lane >= visibleLanes &&
+                                dayCol >= segment.startCol &&
+                                dayCol <= segment.endCol
+                            ).length;
+                            if (hiddenCount === 0) return null;
+                            return (
+                              <button
+                                key={`more-${weekIndex}-${dayCol}`}
+                                type="button"
+                                className="pointer-events-auto absolute rounded-md bg-slate-100 px-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-200"
+                                style={{
+                                  left: `calc(${(dayCol / 7) * 100}% + 5px)`,
+                                  width: `calc(${100 / 7}% - 10px)`,
+                                  top: visibleLanes * laneH,
+                                  height: 20,
+                                }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDayModal({ date: day.date, events: day.events });
+                                }}
+                              >
+                                +{hiddenCount} more
+                              </button>
+                            );
+                          })
+                        : null}
                     </div>
                   </div>
                 );
               })}
-              {/* Show indicator for additional events */}
-              {day.events.length > 2 && (
-                <div 
-                  className="bg-slate-100 text-slate-700 text-[10px] md:text-xs px-1.5 py-0.5 rounded-full cursor-pointer hover:bg-slate-200 transition-colors text-center"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDayModal({ date: day.date, events: day.events });
-                  }}
-                >
-                  +{day.events.length - 2} more
-                </div>
-              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {!loading && !error && events.length === 0 ? (
+          <div className="border-t border-slate-200 bg-slate-50/80 px-6 py-10 text-center">
+            <FiCalendar className="mx-auto mb-3 h-10 w-10 text-slate-400" />
+            <h3 className="text-lg font-semibold text-foreground">No upcoming public sessions</h3>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+              There are currently no public training sessions scheduled. Contact us for private or
+              on-demand programmes.
+            </p>
+            <Button asChild className="mt-5">
+              <Link href="/contact">Contact us</Link>
+            </Button>
+          </div>
+        ) : null}
+      </Card>
+
+      {/* Full-name agenda for the visible month — solves cutoff issue */}
+      <Card className="hidden border-border/70 shadow-sm hover:translate-y-0 hover:shadow-sm md:block">
+        <CardContent className="p-4 md:p-5">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h3 className="text-base font-semibold text-foreground">
+                {months[currentDate.getMonth()]} agenda
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Tap a session to jump the calendar and open details.
+              </p>
             </div>
           </div>
-        ))}
-      </div>
-      {/* Legend */}
-      <div className="flex flex-wrap justify-center items-center gap-4 mt-4 mb-2 text-xs md:text-sm px-3">
-        <div className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 md:w-4 md:h-4 rounded bg-slate-300 border border-slate-500"></span>
-          <span className="text-gray-700">Ongoing</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 md:w-4 md:h-4 rounded bg-slate-200 border border-slate-400"></span>
-          <span className="text-gray-700">Upcoming</span>
-        </div>
-      </div>
 
-
-      {/* Empty State */}
-      {!loading && !error && events.length === 0 && (
-        <div className="bg-slate-50 border-t border-slate-200 p-6 md:p-8 text-center">
-          <div className="flex flex-col items-center text-gray-700">
-            <FiCalendar className="w-12 h-12 md:w-16 md:h-16 text-gray-400 mb-4" />
-            <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">
-              No Upcoming Public Training Sessions
-            </h3>
-            <p className="text-sm md:text-base text-gray-600 max-w-2xl mb-4">
-              There are currently no upcoming public training sessions scheduled. Please contact us for private or on-demand training programs tailored to your organization&apos;s needs.
+          {monthAgenda.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {monthAgenda.map((event) => {
+                const tone = getTone(event);
+                const start = new Date(event.start_time);
+                const end = new Date(event.end_time);
+                const multi = !isSameDate(start, end);
+                const active = highlightEventId === event.id;
+                return (
+                  <li key={event.id}>
+                    <button
+                      type="button"
+                      onClick={() => jumpToEvent(event, { open: true })}
+                      className={`flex w-full items-start gap-3 rounded-lg py-3 text-left transition-colors ${
+                        active ? 'bg-blue-50' : 'hover:bg-slate-50/80'
+                      }`}
+                    >
+                      <span className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${tone.dot}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug text-slate-900">
+                          {displayTitle(event.title)}
+                        </span>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                          <span>
+                            {multi
+                              ? `${formatDate(event.start_time)} → ${formatDate(event.end_time)}`
+                              : formatDate(event.start_time)}
+                          </span>
+                          {event.location ? <span>{event.location}</span> : null}
+                          <span>{durationLabel(event)}</span>
+                        </span>
+                      </span>
+                      <span
+                        className={`mt-0.5 hidden shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide sm:inline ${tone.soft} ${tone.text}`}
+                      >
+                        View
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="py-6 text-sm text-muted-foreground">
+              No sessions fall in {months[currentDate.getMonth()]} {currentDate.getFullYear()}.
             </p>
-            <a
-              href="/contact"
-              className="inline-flex items-center px-6 py-3 bg-slate-900 text-white font-medium rounded-lg hover:bg-slate-800 transition-colors"
-            >
-              Contact Us
-            </a>
-          </div>
-        </div>
-      )}
+          )}
+        </CardContent>
+      </Card>
 
-      {/* Day Events Modal */}
+      {/* All programmes with colour-coded dates */}
+      {groupedTrainings.length > 0 ? (
+        <Card className="border-border/70 shadow-sm hover:translate-y-0 hover:shadow-sm">
+          <CardContent className="p-4 md:p-5">
+            <h3 className="text-base font-semibold text-foreground">All programmes</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Tap a date to jump the calendar to that session.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {groupedTrainings.map((group) => {
+                const tone = toneMap.get(group.key) || { ...PROGRAMME_TONES[0], key: group.key };
+                return (
+                  <div
+                    key={`group-${group.key}`}
+                    className={`rounded-xl border p-3 ${tone.soft}`}
+                  >
+                    <div className="mb-2 flex items-start gap-2">
+                      <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${tone.dot}`} />
+                      <p className={`text-sm font-semibold leading-snug ${tone.text}`}>
+                        {displayTitle(group.title)}
+                      </p>
+                    </div>
+                    <p className="mb-2 text-[11px] text-slate-600">
+                      {group.dates.length} session{group.dates.length > 1 ? 's' : ''}
+                      {group.location ? ` · ${group.location}` : ''}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {group.dates.map((dateItem) => (
+                        <button
+                          key={dateItem.id}
+                          type="button"
+                          onClick={() => jumpToDate(dateItem.start_time, dateItem.id)}
+                          className="rounded-full border border-white/80 bg-white/90 px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm hover:bg-white"
+                        >
+                          {new Date(dateItem.start_time).toLocaleDateString('en-GB')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Day events modal */}
       <AnimatePresence>
-        {dayModal && (
+        {dayModal ? (
           <div
-            className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             onClick={() => setDayModal(null)}
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="absolute inset-0 bg-black/35"
+              aria-hidden
+            />
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="relative z-10 w-full max-w-2xl"
+              onClick={(e) => e.stopPropagation()}
             >
-              <div
-                className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-              <div className="p-4 md:p-6">
-                <div className="flex items-center justify-between mb-4 md:mb-6">
-                  <div>
-                    <h3 className="text-lg md:text-xl font-bold text-gray-900">
-                      Events for {dayModal.date.toLocaleDateString('en-GB')}
-                    </h3>
-                    <p className="text-gray-600 mt-0.5 md:mt-1 text-xs md:text-sm">
-                      {dayModal.events.length} event{dayModal.events.length !== 1 ? 's' : ''}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setDayModal(null)}
-                    className="p-1 md:p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                  >
-                    <FiX className="w-4 h-4 md:w-5 md:h-5" />
-                  </button>
-                </div>
-                <div className="space-y-2 md:space-y-4">
-                  {dayModal.events.map((event) => (
-                    <div
-                      key={event.id}
-                      className="border border-slate-200 rounded-xl p-2 md:p-4 hover:bg-slate-50 transition-colors cursor-pointer"
-                      onClick={() => {
-                        setSelectedEvent(event);
-                        setDayModal(null);
-                      }}
+              <Card className="max-h-[80vh] overflow-y-auto border-border/70 shadow-xl hover:translate-y-0 hover:shadow-xl">
+                <CardContent className="p-5 md:p-6">
+                  <div className="mb-5 flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                        {dayModal.events.length} event{dayModal.events.length === 1 ? '' : 's'}
+                      </p>
+                      <h3 className="mt-1 text-xl font-semibold text-foreground">
+                        {dayModal.date.toLocaleDateString('en-GB', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
+                      </h3>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDayModal(null)}
+                      aria-label="Close"
                     >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h4 className="font-semibold text-gray-900 mb-1 md:mb-2 text-sm md:text-base">{event.title}</h4>
-                          <div className="space-y-1 md:space-y-2 text-xs md:text-sm text-gray-600">
-                            {/* Date Range */}
-                            <div className="flex items-center">
-                              <FiCalendar className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2 flex-shrink-0" />
-                              <div>
-                                {isSameDate(new Date(event.start_time), new Date(event.end_time)) ? (
-                                  <span>{formatDate(event.start_time)}</span>
-                                ) : (
-                                  <div>
-                                    <div>From: {formatDate(event.start_time)}</div>
-                                    <div>To: {formatDate(event.end_time)}</div>
+                      <FiX className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-3">
+                    {dayModal.events.map((event) => {
+                      const tone = getTone(event);
+                      return (
+                        <button
+                          key={event.id}
+                          type="button"
+                          className={`w-full rounded-xl border p-4 text-left transition-colors ${tone.chip}`}
+                          onClick={() => {
+                            setSelectedEvent(event);
+                            setDayModal(null);
+                          }}
+                        >
+                          <div className="flex items-start gap-2">
+                            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${tone.dot}`} />
+                            <div className="min-w-0">
+                              <h4 className={`font-semibold ${tone.text}`}>
+                                {displayTitle(event.title)}
+                              </h4>
+                              <div className="mt-2 space-y-1.5 text-sm text-slate-600">
+                                <div className="flex items-start gap-2">
+                                  <FiCalendar className="mt-0.5 h-4 w-4 shrink-0" />
+                                  <span>
+                                    {isSameDate(
+                                      new Date(event.start_time),
+                                      new Date(event.end_time)
+                                    )
+                                      ? formatDate(event.start_time)
+                                      : `${formatDate(event.start_time)} → ${formatDate(event.end_time)}`}
+                                  </span>
+                                </div>
+                                {event.location ? (
+                                  <div className="flex items-center gap-2">
+                                    <FiMapPin className="h-4 w-4 shrink-0" />
+                                    <span>{event.location}</span>
                                   </div>
-                                )}
+                                ) : null}
                               </div>
                             </div>
-                            {!event.all_day && (
-                              <div className="flex items-center">
-                                <FiClock className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2 flex-shrink-0" />
-                                <div>
-                                  {isSameDate(new Date(event.start_time), new Date(event.end_time)) ? (
-                                    <span>
-                                      {formatTime(event.start_time)} - {formatTime(event.end_time)}
-                                    </span>
-                                  ) : (
-                                    <div>
-                                      <div>Start: {formatTime(event.start_time)}</div>
-                                      <div>End: {formatTime(event.end_time)}</div>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                            {event.location && (
-                              <div className="flex items-center">
-                                <FiMapPin className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2 flex-shrink-0" />
-                                <span>{event.location}</span>
-                              </div>
-                            )}
-                            {event.description && (
-                              <p className="text-gray-700 overflow-hidden text-ellipsis display-webkit-box -webkit-line-clamp-2 -webkit-box-orient-vertical">{event.description}</p>
-                            )}
-                            {(event.duration || event.training_snapshot?.duration) ? (
-                              <p className="text-xs text-slate-700 font-medium">
-                                Duration: {event.duration || event.training_snapshot?.duration}
-                              </p>
-                            ) : null}
                           </div>
-                        </div>
-                        {event.attachments && event.attachments.length > 0 && (
-                          <div className="ml-2 md:ml-4 flex-shrink-0">
-                            <FiPaperclip className="w-4 h-4 text-gray-400" />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
             </motion.div>
           </div>
-        )}
+        ) : null}
       </AnimatePresence>
 
-      {/* Event Detail Modal */}
+      {/* Event detail modal */}
       <AnimatePresence>
-        {selectedEvent && (
+        {selectedEvent ? (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 md:p-6"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
             onClick={() => setSelectedEvent(null)}
           >
             <motion.div
-              initial={{ scale: 0.96, opacity: 0, y: 16 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.96, opacity: 0, y: 16 }}
-              transition={{ duration: 0.2 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="absolute inset-0 bg-black/35"
+              aria-hidden
+            />
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="event-detail-title"
             >
-              <div
-                className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-              <div className="p-4 md:p-6">
-                <div className="rounded-xl bg-gradient-to-r from-slate-900 to-slate-800 px-4 py-4 md:px-5 md:py-5 mb-4 md:mb-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-blue-200 font-semibold">Training Event</p>
-                      <h3 className="mt-1 text-lg md:text-2xl font-bold text-white">{selectedEvent.title}</h3>
-                    </div>
-                  <button
-                    onClick={() => setSelectedEvent(null)}
-                    className="p-1.5 md:p-2 text-slate-300 hover:bg-white/10 hover:text-white rounded-lg transition-colors"
-                  >
-                    <FiX className="w-4 h-4 md:w-5 md:h-5" />
-                  </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-                  <div className="space-y-3 md:space-y-4 lg:col-span-4">
-                    <div className="space-y-2 md:space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-3 md:p-4 h-fit">
-                  {/* Date Range */}
-                  <div className="flex items-center text-gray-600 text-xs md:text-sm">
-                    <FiCalendar className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
-                    <div>
-                      {isSameDate(new Date(selectedEvent.start_time), new Date(selectedEvent.end_time)) ? (
-                        <span>{formatDate(selectedEvent.start_time)}</span>
-                      ) : (
-                        <div>
-                          <div className="font-medium">From: {formatDate(selectedEvent.start_time)}</div>
-                          <div className="font-medium">To: {formatDate(selectedEvent.end_time)}</div>
-                          <div className="text-xs md:text-sm text-gray-500 mt-0.5 md:mt-1">
-                            Duration: {Math.ceil((new Date(selectedEvent.end_time).getTime() - new Date(selectedEvent.start_time).getTime()) / (1000 * 60 * 60 * 24))} days
+              {(() => {
+                const tone = getTone(selectedEvent);
+                const snapshot = selectedEvent.training_snapshot;
+                const objectives = snapshot?.objectives?.filter(Boolean) ?? [];
+                const overviewText = extractOverviewText(
+                  selectedEvent.description,
+                  snapshot?.description
+                );
+                const dateLabel = isSameDate(
+                  new Date(selectedEvent.start_time),
+                  new Date(selectedEvent.end_time)
+                )
+                  ? formatDate(selectedEvent.start_time)
+                  : `${formatDate(selectedEvent.start_time)} – ${formatDate(selectedEvent.end_time)}`;
+                const enquireHref = `/contact?training=${encodeURIComponent(
+                  displayTitle(selectedEvent.title)
+                )}&date=${encodeURIComponent(dateLabel)}`;
+                const brochure = selectedEvent.attachments?.[0];
+
+                return (
+                  <>
+                    <div className="shrink-0 border-b border-slate-200 px-4 py-2.5 sm:px-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="mb-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                            <span className={`h-2 w-2 rounded-full ${tone.dot}`} />
+                            <span>Public session</span>
+                            <span aria-hidden>·</span>
+                            <span>{durationLabel(selectedEvent)}</span>
+                          </div>
+                          <h3
+                            id="event-detail-title"
+                            className="text-base font-bold tracking-tight text-foreground sm:text-lg"
+                          >
+                            {displayTitle(selectedEvent.title)}
+                          </h3>
+                          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate-600">
+                            <span className="inline-flex items-center gap-1.5">
+                              <FiCalendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              {dateLabel}
+                            </span>
+                            {!selectedEvent.all_day ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <FiClock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                {formatTime(selectedEvent.start_time)} –{' '}
+                                {formatTime(selectedEvent.end_time)}
+                              </span>
+                            ) : null}
+                            {selectedEvent.location ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <FiMapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                {selectedEvent.location}
+                              </span>
+                            ) : null}
                           </div>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                  {/* Time Range */}
-                  {!selectedEvent.all_day && (
-                    <div className="flex items-center text-gray-600 text-xs md:text-sm">
-                      <FiClock className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
-                      <div>
-                        {isSameDate(new Date(selectedEvent.start_time), new Date(selectedEvent.end_time)) ? (
-                          <span>
-                            {formatTime(selectedEvent.start_time)} - {formatTime(selectedEvent.end_time)}
-                          </span>
-                        ) : (
-                          <div>
-                            <div>Start: {formatTime(selectedEvent.start_time)}</div>
-                            <div>End: {formatTime(selectedEvent.end_time)}</div>
-                          </div>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEvent(null)}
+                          aria-label="Close"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                        >
+                          <FiX className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
-                  )}
-                  {selectedEvent.location && (
-                    <div className="flex items-center text-gray-600 text-xs md:text-sm">
-                      <FiMapPin className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
-                      <span>{selectedEvent.location}</span>
-                    </div>
-                  )}
-                  {(selectedEvent.duration || selectedEvent.training_snapshot?.duration) && (
-                    <div className="text-gray-600 text-xs md:text-sm">
-                      <span className="font-medium">Duration: </span>
-                      <span>{selectedEvent.duration || selectedEvent.training_snapshot?.duration}</span>
-                    </div>
-                  )}
-                    </div>
-                    <div className="rounded-xl border border-slate-200 p-3 md:p-4 bg-white">
-                      <h4 className="font-semibold text-gray-900 mb-2 flex items-center text-xs md:text-sm">
-                        <FiPaperclip className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
-                        Brochure
-                      </h4>
-                      {selectedEvent.attachments && selectedEvent.attachments.length > 0 ? (
-                        <div className="space-y-3">
-                          {!brochurePreviewError ? (
-                            <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
-                              <iframe
-                                src={selectedEvent.attachments[0].url}
-                                title={selectedEvent.attachments[0].name}
-                                className="w-full h-[260px] md:h-[320px]"
-                                onError={() => setBrochurePreviewError(true)}
-                              />
+
+                    <div className="min-h-0 overflow-y-auto px-4 py-3 sm:px-4">
+                      <div className="grid gap-3 md:grid-cols-[1fr_200px]">
+                        <div className="min-w-0 space-y-2.5">
+                          {overviewText ? (
+                            <div>
+                              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Overview
+                              </h4>
+                              <p className="mt-1 text-sm leading-snug text-slate-700">
+                                {overviewText}
+                              </p>
                             </div>
-                          ) : (
-                            <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-6 text-center">
-                              <p className="text-sm font-medium text-amber-800">Unable to preview this brochure inline.</p>
-                              <p className="text-xs text-amber-700 mt-1">Use Open or Download to access the file directly.</p>
+                          ) : null}
+
+                          {objectives.length > 0 ? (
+                            <div>
+                              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Learning objectives
+                              </h4>
+                              <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                                {objectives.map((objective, objectiveIndex) => (
+                                  <li
+                                    key={`${selectedEvent.id}-objective-${objectiveIndex}`}
+                                    className="flex gap-2 text-sm leading-snug text-slate-700"
+                                  >
+                                    <span
+                                      className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`}
+                                    />
+                                    <span>{objective}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+
+                          {(snapshot?.target_audience ||
+                            snapshot?.methodology ||
+                            snapshot?.certification ||
+                            snapshot?.hrdcorp_approval_no) && (
+                            <div className="grid gap-2 border-t border-slate-100 pt-2.5 sm:grid-cols-2">
+                              {snapshot?.target_audience ? (
+                                <div>
+                                  <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    Audience
+                                  </h5>
+                                  <p className="mt-0.5 text-sm leading-snug text-slate-700">
+                                    {snapshot.target_audience}
+                                  </p>
+                                </div>
+                              ) : null}
+                              {snapshot?.methodology ? (
+                                <div>
+                                  <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    Methodology
+                                  </h5>
+                                  <p className="mt-0.5 text-sm leading-snug text-slate-700">
+                                    {snapshot.methodology}
+                                  </p>
+                                </div>
+                              ) : null}
+                              {snapshot?.certification ? (
+                                <div>
+                                  <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    Certification
+                                  </h5>
+                                  <p className="mt-0.5 text-sm leading-snug text-slate-700">
+                                    {snapshot.certification}
+                                  </p>
+                                </div>
+                              ) : null}
+                              {snapshot?.hrdcorp_approval_no ? (
+                                <div>
+                                  <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                    HRDCorp
+                                  </h5>
+                                  <p className="mt-0.5 text-sm leading-snug text-slate-700">
+                                    {snapshot.hrdcorp_approval_no}
+                                  </p>
+                                </div>
+                              ) : null}
                             </div>
                           )}
-                          <div className="space-y-2">
-                            {selectedEvent.attachments.map((attachment, index) => (
-                              <div
-                                key={index}
-                                className="block p-2 bg-gray-50 rounded-lg text-xs md:text-sm border border-gray-200"
+
+                          {snapshot?.course_contents ? (
+                            <div className="border-t border-slate-100 pt-2.5">
+                              <button
+                                type="button"
+                                onClick={() => setCurriculumOpen((open) => !open)}
+                                className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-blue-700"
                               >
-                                <div className="font-medium text-slate-900 line-clamp-1">{attachment.name}</div>
-                                <div className="text-gray-500 text-[10px] md:text-xs mb-2">
-                                  {(attachment.size / 1024).toFixed(1)} KB
+                                Course curriculum
+                                <FiChevronDown
+                                  className={`h-3.5 w-3.5 transition-transform ${
+                                    curriculumOpen ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </button>
+                              {curriculumOpen ? (
+                                <div className="mt-1.5">
+                                  <CourseContentsDisplay
+                                    courseContents={snapshot.course_contents}
+                                  />
                                 </div>
-                                <div className="flex flex-wrap gap-2">
-                                  <a
-                                    href={attachment.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center rounded-md bg-slate-900 px-2 py-1 text-[11px] text-white hover:bg-slate-800"
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <aside className="space-y-2 md:border-l md:border-slate-100 md:pl-4">
+                          <Button asChild className="w-full">
+                            <Link href={enquireHref}>
+                              Enquire now
+                              <FiArrowRight className="ml-2 h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => setSelectedEvent(null)}
+                          >
+                            Back to calendar
+                          </Button>
+
+                          <div className="rounded-lg border border-slate-200 p-2.5">
+                            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                              <FiPaperclip className="h-3.5 w-3.5" />
+                              Brochure
+                            </p>
+                            {brochure ? (
+                              <div className="space-y-2">
+                                <p className="line-clamp-2 text-sm font-medium text-slate-900">
+                                  {brochure.name}
+                                </p>
+                                <div className="flex flex-col gap-1.5">
+                                  <Button asChild size="sm" variant="outline" className="w-full">
+                                    <a
+                                      href={brochure.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      <FiExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                                      Open PDF
+                                    </a>
+                                  </Button>
+                                  <Button asChild size="sm" variant="ghost" className="w-full">
+                                    <a href={brochure.url} download={brochure.name}>
+                                      <FiDownload className="mr-1.5 h-3.5 w-3.5" />
+                                      Download
+                                    </a>
+                                  </Button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowBrochurePreview((open) => !open)}
+                                    className="text-left text-xs font-medium text-blue-700 hover:underline"
                                   >
-                                    Open
-                                  </a>
-                                  <a
-                                    href={attachment.url}
-                                    download={attachment.name}
-                                    className="inline-flex items-center rounded-md border border-slate-500 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
-                                  >
-                                    Download
-                                  </a>
+                                    {showBrochurePreview ? 'Hide preview' : 'Preview'}
+                                  </button>
                                 </div>
+                                {showBrochurePreview ? (
+                                  brochurePreviewError ? (
+                                    <p className="text-xs text-amber-700">
+                                      Preview unavailable — open the PDF instead.
+                                    </p>
+                                  ) : (
+                                    <iframe
+                                      src={brochure.url}
+                                      title={brochure.name}
+                                      className="mt-1 h-40 w-full rounded border border-slate-200"
+                                      onError={() => setBrochurePreviewError(true)}
+                                    />
+                                  )
+                                ) : null}
                               </div>
-                            ))}
+                            ) : (
+                              <p className="text-xs text-slate-500">No brochure attached.</p>
+                            )}
                           </div>
-                        </div>
-                      ) : (
-                        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">
-                          No brochure attached for this event.
-                        </div>
-                      )}
+                        </aside>
+                      </div>
                     </div>
-                  </div>
-                  <div className="space-y-3 md:space-y-4 lg:col-span-8">
-                  {selectedEvent.description && (
-                    <div className="rounded-xl border border-slate-200 p-3 md:p-4 text-gray-700 text-xs md:text-sm bg-white">
-                      <h4 className="font-semibold text-slate-900 mb-2">Overview</h4>
-                      <p className="whitespace-pre-wrap">{selectedEvent.description}</p>
-                    </div>
-                  )}
-                  {selectedEvent.training_snapshot && (
-                    <div className="space-y-2 md:space-y-3 rounded-xl border border-slate-200 p-3 md:p-4 bg-white">
-                      <h4 className="font-semibold text-slate-900">Training Details</h4>
-                      {selectedEvent.training_snapshot.objectives && selectedEvent.training_snapshot.objectives.length > 0 ? (
-                        <div className="text-xs md:text-sm">
-                          <h5 className="font-semibold text-gray-900 mb-1">Learning Objectives</h5>
-                          <ul className="list-disc list-inside text-gray-700 space-y-1">
-                            {selectedEvent.training_snapshot.objectives.map((objective, objectiveIndex) => (
-                              <li key={`${selectedEvent.id}-objective-${objectiveIndex}`}>{objective}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                      {selectedEvent.training_snapshot.course_contents ? (
-                        <div className="text-xs md:text-sm">
-                          <h5 className="font-semibold text-gray-900 mb-1">Course Contents</h5>
-                          <p className="text-gray-700 whitespace-pre-wrap">
-                            {selectedEvent.training_snapshot.course_contents}
-                          </p>
-                        </div>
-                      ) : null}
-                      {selectedEvent.training_snapshot.target_audience ? (
-                        <div className="text-xs md:text-sm">
-                          <h5 className="font-semibold text-gray-900 mb-1">Target Audience</h5>
-                          <p className="text-gray-700 whitespace-pre-wrap">
-                            {selectedEvent.training_snapshot.target_audience}
-                          </p>
-                        </div>
-                      ) : null}
-                      {selectedEvent.training_snapshot.methodology ? (
-                        <div className="text-xs md:text-sm">
-                          <h5 className="font-semibold text-gray-900 mb-1">Methodology</h5>
-                          <p className="text-gray-700 whitespace-pre-wrap">
-                            {selectedEvent.training_snapshot.methodology}
-                          </p>
-                        </div>
-                      ) : null}
-                      {selectedEvent.training_snapshot.certification ? (
-                        <div className="text-xs md:text-sm">
-                          <h5 className="font-semibold text-gray-900 mb-1">Certification</h5>
-                          <p className="text-gray-700 whitespace-pre-wrap">
-                            {selectedEvent.training_snapshot.certification}
-                          </p>
-                        </div>
-                      ) : null}
-                      {selectedEvent.training_snapshot.hrdcorp_approval_no ? (
-                        <div className="text-xs md:text-sm">
-                          <h5 className="font-semibold text-gray-900 mb-1">HRDCorp Approval No</h5>
-                          <p className="text-gray-700">{selectedEvent.training_snapshot.hrdcorp_approval_no}</p>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-                  </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-between gap-2">
-                  <button
-                    onClick={() => setSelectedEvent(null)}
-                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-                  >
-                    Close
-                  </button>
-                  <a
-                    href="/contact"
-                    className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-                  >
-                    Enquire About This Training
-                  </a>
-                </div>
-              </div>
-              </div>
+                  </>
+                );
+              })()}
             </motion.div>
           </div>
-        )}
+        ) : null}
       </AnimatePresence>
 
-      {/* Loading Overlay */}
-      {loading && (
-        <div className="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-10">
-          <div className="flex flex-col items-center space-y-3">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            <p className="text-sm text-gray-600">Loading calendar events...</p>
+      {loading ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-white/75">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+            <p className="text-sm text-muted-foreground">Loading calendar events…</p>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
-} 
+}

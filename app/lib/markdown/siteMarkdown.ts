@@ -4,6 +4,7 @@ import {
 } from '@/app/lib/db/catalogRepository';
 import { listNews, getNewsBySlug } from '@/app/lib/db/newsRepository';
 import { runNeonQuery } from '@/app/lib/db/neon';
+import { courseContentsToPlainText } from '@/app/lib/courseContents';
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -222,7 +223,10 @@ async function catalogDetailMarkdown(
       ? [
           '## Contents',
           '',
-          cleanText(data.course_contents || data.service_contents, 1200),
+          cleanText(
+            courseContentsToPlainText(String(data.course_contents || data.service_contents || '')),
+            1200
+          ),
           '',
         ].join('\n')
       : '',

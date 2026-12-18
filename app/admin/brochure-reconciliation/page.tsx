@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { ExclamationTriangleIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline';
 import { logger } from '@/app/lib/logger';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
+import { SwapPanel } from '@/app/components/motion/transitions';
 import DataTable from '@/app/components/admin/DataTable';
 import {
   AdminActionButton,
@@ -354,6 +355,7 @@ function BrochureReconciliationContent() {
         </button>
       </div>
 
+      <SwapPanel id={activeTab}>
       {activeTab === 'alerts' ? (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -604,6 +606,7 @@ function BrochureReconciliationContent() {
           </AdminPanel>
         </div>
       )}
+      </SwapPanel>
     </AdminPageShell>
   );
 }

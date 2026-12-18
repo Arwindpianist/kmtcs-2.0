@@ -64,13 +64,20 @@ export function buildTrainingPresentation(params: {
 export function formatMoney(amount: number, currency: IntlCurrency | string) {
   const code = String(currency || 'usd').toUpperCase();
   try {
-    return new Intl.NumberFormat('en-US', {
+    const formatted = new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: code,
       minimumFractionDigits: 2,
+      // Avoid bare "$" — always show the currency code for USD (and similar symbols)
+      ...(code === 'USD' ? { currencyDisplay: 'code' as const } : {}),
     }).format(amount);
+    // Some environments still emit "$1,234.00" for USD — force the code prefix
+    if (code === 'USD' && formatted.includes('$') && !/\bUSD\b/.test(formatted)) {
+      return `USD ${formatted.replace(/^\s*\$/, '').trim()}`;
+    }
+    return formatted;
   } catch {
-    return `${code} ${amount.toFixed(2)}`;
+    return `${code} ${Number(amount).toFixed(2)}`;
   }
 }
 
