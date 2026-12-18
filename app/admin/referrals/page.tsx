@@ -46,6 +46,7 @@ import {
 } from '@/app/components/ui/select';
 import { Checkbox } from '@/app/components/ui/checkbox';
 import { Label } from '@/app/components/ui/label';
+import { formatMoney } from '@/app/lib/trainingPresentation';
 
 type PartnerStatus = 'pending' | 'approved' | 'rejected' | 'inactive';
 type ReferralsTab = 'partners' | 'leads';
@@ -139,14 +140,22 @@ const leadStatusLabels: Record<string, string> = {
   archived: 'Archived',
 };
 
-const commissionStatusBadgeTone: Record<string, 'amber' | 'emerald'> = {
+const commissionStatusBadgeTone: Record<string, 'amber' | 'emerald' | 'slate'> = {
   commission_pending: 'amber',
   commission_ready: 'emerald',
+  none: 'slate',
 };
 
 const commissionStatusLabels: Record<string, string> = {
   commission_pending: 'Commission pending',
   commission_ready: 'Commission ready',
+  none: 'No commission',
+};
+
+const commissionStatusShortLabels: Record<string, string> = {
+  commission_pending: 'Pending',
+  commission_ready: 'Ready',
+  none: 'None',
 };
 
 const INTL_DURATION_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -580,12 +589,16 @@ export default function AdminReferralsPage() {
           <AdminBadge tone={leadStatusBadgeTone[selectedLead.status] || 'slate'}>
             {leadStatusLabels[selectedLead.status] || selectedLead.status}
           </AdminBadge>
-          {selectedLead.commission_status &&
-          commissionStatusLabels[selectedLead.commission_status] ? (
-            <AdminBadge tone={commissionStatusBadgeTone[selectedLead.commission_status] || 'amber'}>
-              {commissionStatusLabels[selectedLead.commission_status]}
-            </AdminBadge>
-          ) : null}
+          <AdminBadge
+            tone={
+              commissionStatusBadgeTone[selectedLead.commission_status || 'none'] || 'slate'
+            }
+          >
+            {
+              commissionStatusLabels[selectedLead.commission_status || 'none'] ||
+              'No commission'
+            }
+          </AdminBadge>
         </div>
       </div>
       {selectedLead.locality_mode ||
@@ -1109,7 +1122,7 @@ export default function AdminReferralsPage() {
                   key: 'company_name',
                   label: 'Company',
                   sortable: true,
-                  width: '24%',
+                  width: '20%',
                   render: (item) => (
                     <div>
                       <AdminWrapText className="font-medium text-slate-900">{item.company_name}</AdminWrapText>
@@ -1121,11 +1134,12 @@ export default function AdminReferralsPage() {
                   key: 'contact_name',
                   label: 'Contact',
                   sortable: true,
-                  width: '22%',
+                  width: '18%',
                   render: (item) => (
                     <div>
                       <p className="text-sm text-slate-900">{item.contact_name}</p>
                       <p className="text-xs text-slate-500">{item.email}</p>
+                      {item.phone ? <p className="text-xs text-slate-400">{item.phone}</p> : null}
                     </div>
                   ),
                 },
@@ -1133,7 +1147,7 @@ export default function AdminReferralsPage() {
                   key: 'referral_code',
                   label: 'Code',
                   sortable: true,
-                  width: '14%',
+                  width: '12%',
                   render: (item) => (
                     <button
                       type="button"
@@ -1144,6 +1158,43 @@ export default function AdminReferralsPage() {
                       {item.referral_code}
                     </button>
                   ),
+                },
+                {
+                  key: 'enable_local_links',
+                  label: 'Local',
+                  sortable: true,
+                  width: '12%',
+                  cellClassName: 'whitespace-nowrap',
+                  render: (item) =>
+                    item.enable_local_links ? (
+                      <div>
+                        <AdminBadge tone="sky">Local on</AdminBadge>
+                        <p className="mt-1 text-[11px] text-slate-500">3 days · quote</p>
+                      </div>
+                    ) : (
+                      <AdminBadge tone="slate">Local off</AdminBadge>
+                    ),
+                },
+                {
+                  key: 'enable_international_links',
+                  label: 'International',
+                  sortable: true,
+                  width: '18%',
+                  render: (item) =>
+                    item.enable_international_links ? (
+                      <div>
+                        <AdminBadge tone="indigo">Intl on</AdminBadge>
+                        <p className="mt-1 text-[11px] leading-snug text-slate-600">
+                          {item.intl_duration_days} day
+                          {item.intl_duration_days === 1 ? '' : 's'}
+                          {item.intl_price != null
+                            ? ` · ${formatMoney(Number(item.intl_price), item.intl_currency || 'usd')}`
+                            : ' · price not set'}
+                        </p>
+                      </div>
+                    ) : (
+                      <AdminBadge tone="slate">Intl off</AdminBadge>
+                    ),
                 },
                 {
                   key: 'status',
@@ -1161,7 +1212,7 @@ export default function AdminReferralsPage() {
                   key: 'created_at',
                   label: 'Created',
                   sortable: true,
-                  width: '12%',
+                  width: '10%',
                   render: (item) => (
                     <span className="text-sm text-slate-600">
                       {new Date(item.created_at).toLocaleDateString('en-GB')}
@@ -1179,6 +1230,24 @@ export default function AdminReferralsPage() {
                     { value: 'approved', label: 'Approved' },
                     { value: 'rejected', label: 'Rejected' },
                     { value: 'inactive', label: 'Inactive' },
+                  ],
+                },
+                {
+                  key: 'enable_local_links',
+                  label: 'Local links',
+                  type: 'select',
+                  options: [
+                    { value: 'true', label: 'Enabled' },
+                    { value: 'false', label: 'Disabled' },
+                  ],
+                },
+                {
+                  key: 'enable_international_links',
+                  label: 'Intl links',
+                  type: 'select',
+                  options: [
+                    { value: 'true', label: 'Enabled' },
+                    { value: 'false', label: 'Disabled' },
                   ],
                 },
               ]}
@@ -1315,7 +1384,7 @@ export default function AdminReferralsPage() {
                   key: 'training_title',
                   label: 'Training',
                   sortable: true,
-                  width: '20%',
+                  width: '18%',
                   render: (item) => (
                     <div>
                       <AdminWrapText className="text-sm text-slate-900">
@@ -1324,32 +1393,41 @@ export default function AdminReferralsPage() {
                       <p className="text-xs text-slate-500">
                         {item.submission_type === 'training_enquiry'
                           ? 'Training enquiry'
-                          : 'General'}
+                          : item.submission_type === 'proforma_request'
+                            ? 'Proforma'
+                            : item.submission_type === 'payment'
+                              ? 'Payment'
+                              : 'General'}
                       </p>
                     </div>
                   ),
                 },
                 {
                   key: 'status',
-                  label: 'Status',
+                  label: 'Lead',
                   sortable: true,
                   width: '1%',
                   cellClassName: 'whitespace-nowrap',
                   render: (item) => (
-                    <div className="flex flex-col gap-1">
-                      <AdminBadge tone={leadStatusBadgeTone[item.status] || 'slate'}>
-                        {leadStatusLabels[item.status] || item.status}
-                      </AdminBadge>
-                      {item.commission_status &&
-                      commissionStatusLabels[item.commission_status] ? (
-                        <AdminBadge
-                          tone={commissionStatusBadgeTone[item.commission_status] || 'amber'}
-                        >
-                          {commissionStatusLabels[item.commission_status]}
-                        </AdminBadge>
-                      ) : null}
-                    </div>
+                    <AdminBadge tone={leadStatusBadgeTone[item.status] || 'slate'}>
+                      {leadStatusLabels[item.status] || item.status}
+                    </AdminBadge>
                   ),
+                },
+                {
+                  key: 'commission_status',
+                  label: 'Commission',
+                  sortable: true,
+                  width: '1%',
+                  cellClassName: 'whitespace-nowrap',
+                  render: (item) => {
+                    const key = item.commission_status || 'none';
+                    return (
+                      <AdminBadge tone={commissionStatusBadgeTone[key] || 'slate'}>
+                        {commissionStatusShortLabels[key] || key}
+                      </AdminBadge>
+                    );
+                  },
                 },
                 {
                   key: 'created_at',
@@ -1382,11 +1460,23 @@ export default function AdminReferralsPage() {
                   ],
                 },
                 {
+                  key: 'commission_status',
+                  label: 'Commission',
+                  type: 'select',
+                  options: [
+                    { value: 'commission_pending', label: 'Pending' },
+                    { value: 'commission_ready', label: 'Ready' },
+                    { value: 'null', label: 'None' },
+                  ],
+                },
+                {
                   key: 'submission_type',
                   label: 'Type',
                   type: 'select',
                   options: [
                     { value: 'training_enquiry', label: 'Training enquiry' },
+                    { value: 'proforma_request', label: 'Proforma' },
+                    { value: 'payment', label: 'Payment' },
                     { value: 'general', label: 'General' },
                   ],
                 },

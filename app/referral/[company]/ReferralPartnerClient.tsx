@@ -3,7 +3,11 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { ClipboardDocumentIcon, DocumentTextIcon } from '@heroicons/react/24/outline';
+import {
+  ClipboardDocumentIcon,
+  DocumentTextIcon,
+  SparklesIcon,
+} from '@heroicons/react/24/outline';
 import {
   buildPaymentPath,
   formatMoney,
@@ -130,6 +134,50 @@ export default function ReferralPartnerClient({
     [linkRows]
   );
 
+  const agentOnboardingPrompt = useMemo(() => {
+    const modeLine = modes
+      .map((mode) => (mode === 'international' ? 'International' : 'Local'))
+      .join(' and ');
+    const catalog = linkRows
+      .map(
+        (row, index) =>
+          `${index + 1}. ${row.training.title} [${row.modeLabel} · ${row.training.training_label} · ${row.durationLabel} · ${row.priceLabel}]
+   - Training page: ${row.trainingUrl}
+   - Payment / enrol page: ${row.paymentUrl}`
+      )
+      .join('\n\n');
+
+    return `You are an onboarding agent for ${partner.company_name}, a KMTCS referral partner.
+
+Goal: import EVERY KMTCS training and payment link below onto ${partner.company_name}'s own website (or CMS), so visitors can open programme pages and enrol/pay with tracking intact.
+
+Hard rules:
+1. Never remove or rewrite the query string. Every URL must keep ?ref=${partner.referral_code} (and mode=intl where present).
+2. Create or update one page/section per programme. Use the Training page URL for programme details and the Payment URL for the enrol / pay CTA.
+3. Prefer absolute HTTPS URLs exactly as listed. Do not shorten, proxy, or replace the domain.
+4. If the site already has a matching course page, update its CTAs instead of duplicating content.
+5. After importing, provide a short checklist of pages updated and confirm each link still includes ref=${partner.referral_code}.
+
+Partner context:
+- Company: ${partner.company_name}
+- Referral code: ${partner.referral_code}
+- Enabled modes: ${modeLine}
+${
+  partner.enable_international_links && partner.intl_price != null
+    ? `- International offer: ${formatMoney(partner.intl_price, partner.intl_currency)} / ${partner.intl_duration_days} days`
+    : ''
+}
+
+Catalogue to import (${linkRows.length} link pair${linkRows.length === 1 ? '' : 's'}):
+
+${catalog || '(No active trainings available yet.)'}
+
+When finished, reply with:
+- Pages created or updated
+- Any programmes you could not match
+- Confirmation that every published CTA still contains ref=${partner.referral_code}`;
+  }, [linkRows, modes, partner]);
+
   const copyText = async (value: string, successMessage: string, id?: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -148,6 +196,8 @@ export default function ReferralPartnerClient({
   const copyAll = () => copyText(plainAllLinks, `Copied ${linkRows.length} link pair(s).`, 'all');
   const copyMarkdown = () =>
     copyText(markdownAllLinks, `Copied ${linkRows.length} markdown link pair(s).`, 'md');
+  const copyAgentPrompt = () =>
+    copyText(agentOnboardingPrompt, 'Agent onboarding prompt copied.', 'agent');
 
   return (
     <main className="min-h-screen bg-[#F2F2F7] lg:bg-background">
@@ -162,8 +212,8 @@ export default function ReferralPartnerClient({
                 {partner.company_name}
               </h1>
               <p className="mt-2 max-w-2xl text-[15px] leading-snug text-slate-500 lg:mt-3 lg:text-base lg:text-muted-foreground">
-                Each training has a <strong>Training site</strong> link and a <strong>Payment</strong>{' '}
-                link. Keep{' '}
+                Import all tracked <strong>Training</strong> and <strong>Payment</strong> links onto
+                your site. Keep{' '}
                 <button
                   type="button"
                   onClick={() => copyText(partner.referral_code, 'Referral code copied.', 'code')}
@@ -172,7 +222,7 @@ export default function ReferralPartnerClient({
                   {partner.referral_code}
                   <ClipboardDocumentIcon className="h-3.5 w-3.5" />
                 </button>{' '}
-                intact.
+                in every URL.
               </p>
               <p className="mt-2 text-sm text-slate-500">
                 Modes:{' '}
@@ -188,16 +238,81 @@ export default function ReferralPartnerClient({
 
       <section className="container mx-auto px-4 py-5 pb-[max(6rem,env(safe-area-inset-bottom))] lg:py-10 lg:pb-10">
         <div className="mx-auto max-w-5xl space-y-5 lg:space-y-8">
-          <div className="rounded-2xl bg-white p-4 lg:rounded-xl lg:border lg:border-blue-200 lg:bg-blue-50/70 lg:p-5">
-            <h2 className="text-[17px] font-semibold text-slate-900 lg:text-lg">How to use</h2>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-snug text-slate-500 lg:text-sm">
-              <li>Copy Training site and/or Payment links for each course.</li>
-              <li>Paste them onto matching pages on your website.</li>
-              <li>
-                Keep the <code className="rounded bg-[#F2F2F7] px-1">?ref=</code> parameter intact.
-              </li>
-            </ol>
-            <div className="mt-4 hidden flex-wrap gap-2 lg:flex">
+          <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-blue-50 p-4 shadow-sm lg:rounded-xl lg:p-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-600/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                  <SparklesIcon className="h-3.5 w-3.5" />
+                  Agent onboarding
+                </div>
+                <h2 className="text-[17px] font-semibold text-slate-900 lg:text-xl">
+                  Copy one prompt to import every link onto your site
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-[13px] leading-snug text-slate-600 lg:text-sm">
+                  Paste this into Cursor, ChatGPT, or your site-building agent. It includes your
+                  referral code, hard rules, and the full catalogue of training + payment URLs so
+                  the agent can wire CTAs on your pages without dropping{' '}
+                  <code className="rounded bg-white/80 px-1">?ref=</code>.
+                </p>
+                <ol className="mt-3 list-decimal space-y-1 pl-5 text-[13px] leading-snug text-slate-600 lg:text-sm">
+                  <li>Copy the agent onboarding prompt below.</li>
+                  <li>Paste it into your coding/site agent with access to your website repo or CMS.</li>
+                  <li>Ask it to create or update programme pages and enrol CTAs from the catalogue.</li>
+                </ol>
+              </div>
+              <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
+                <button
+                  type="button"
+                  disabled={linkRows.length === 0}
+                  onClick={copyAgentPrompt}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  <SparklesIcon className="h-4 w-4" />
+                  {copiedId === 'agent' ? 'Prompt copied' : 'Copy agent prompt'}
+                </button>
+                <button
+                  type="button"
+                  disabled={linkRows.length === 0}
+                  onClick={copyAll}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <ClipboardDocumentIcon className="h-4 w-4" />
+                  {copiedId === 'all' ? 'Copied' : 'Copy all link pairs'}
+                </button>
+              </div>
+            </div>
+
+            {linkRows.length > 0 ? (
+              <div className="mt-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                    Prompt preview · {linkRows.length} link pair
+                    {linkRows.length === 1 ? '' : 's'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={copyAgentPrompt}
+                    className="text-xs font-medium text-indigo-700 hover:underline"
+                  >
+                    {copiedId === 'agent' ? 'Copied' : 'Copy prompt'}
+                  </button>
+                </div>
+                <pre className="max-h-56 overflow-auto rounded-xl border border-indigo-100 bg-white/90 p-3 text-[11px] leading-relaxed text-slate-700 whitespace-pre-wrap lg:max-h-72 lg:text-xs">
+                  {agentOnboardingPrompt}
+                </pre>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="rounded-2xl bg-white p-4 lg:rounded-xl lg:border lg:border-slate-200 lg:p-5">
+            <h2 className="text-[17px] font-semibold text-slate-900 lg:text-lg">
+              Manual options
+            </h2>
+            <p className="mt-1 text-[13px] text-slate-500 lg:text-sm">
+              Prefer to paste links yourself? Copy plain text or markdown, then keep{' '}
+              <code className="rounded bg-[#F2F2F7] px-1">?ref=</code> intact on every URL.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={linkRows.length === 0}
@@ -210,20 +325,10 @@ export default function ReferralPartnerClient({
                 type="button"
                 disabled={linkRows.length === 0}
                 onClick={copyMarkdown}
-                className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-              >
-                {copiedId === 'md' ? 'Copied' : 'Copy markdown'}
-              </button>
-            </div>
-            <div className="mt-3 lg:hidden">
-              <button
-                type="button"
-                disabled={linkRows.length === 0}
-                onClick={copyMarkdown}
-                className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-medium text-indigo-600 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
               >
                 <DocumentTextIcon className="h-4 w-4" />
-                {copiedId === 'md' ? 'Markdown copied' : 'Copy as markdown'}
+                {copiedId === 'md' ? 'Copied' : 'Copy markdown'}
               </button>
             </div>
           </div>
@@ -290,11 +395,11 @@ export default function ReferralPartnerClient({
       {linkRows.length > 0 ? (
         <button
           type="button"
-          onClick={copyAll}
+          onClick={copyAgentPrompt}
           className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-indigo-600 px-5 text-sm font-semibold text-white shadow-lg lg:hidden"
         >
-          <ClipboardDocumentIcon className="h-5 w-5" />
-          {copiedId === 'all' ? 'Copied' : 'Copy all'}
+          <SparklesIcon className="h-5 w-5" />
+          {copiedId === 'agent' ? 'Copied' : 'Copy agent prompt'}
         </button>
       ) : null}
     </main>
