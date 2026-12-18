@@ -8,22 +8,21 @@ export type CourseContentsDocument = {
   sections: CourseContentSection[];
 };
 
-const MARKER = '{"version":1';
 const MAX_DISPLAY_PARTS = 6;
 
+function asSectionField(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value == null) return '';
+  return String(value);
+}
+
+/** Accept versioned JSON even when some sections omit title/body. */
 export function isCourseContentsDocument(value: unknown): value is CourseContentsDocument {
   if (!value || typeof value !== 'object') return false;
-  const doc = value as CourseContentsDocument;
-  return (
-    doc.version === 1 &&
-    Array.isArray(doc.sections) &&
-    doc.sections.every(
-      (section) =>
-        section &&
-        typeof section === 'object' &&
-        typeof section.title === 'string' &&
-        typeof section.body === 'string'
-    )
+  const doc = value as Record<string, unknown>;
+  if (Number(doc.version) !== 1 || !Array.isArray(doc.sections)) return false;
+  return doc.sections.every(
+    (section) => section && typeof section === 'object' && !Array.isArray(section)
   );
 }
 
@@ -170,14 +169,17 @@ export function parseCourseContents(
     return padTo > 0 ? defaultCourseContentSections(padTo) : [];
   }
 
-  if (text.startsWith('{') && text.includes(MARKER.slice(0, 10))) {
+  if (text.startsWith('{') && /"version"\s*:/.test(text) && /"sections"\s*:/.test(text)) {
     try {
       const parsed = JSON.parse(text) as unknown;
       if (isCourseContentsDocument(parsed)) {
-        const sections = parsed.sections.map((section) => ({
-          title: section.title || '',
-          body: section.body || '',
-        }));
+        const sections = (parsed as CourseContentsDocument).sections.map((section) => {
+          const row = section as unknown as Record<string, unknown>;
+          return {
+            title: asSectionField(row.title),
+            body: asSectionField(row.body ?? row.content),
+          };
+        });
         return normalizeParsedSections(sections, padTo);
       }
     } catch {
@@ -193,8 +195,8 @@ export function parseCourseContents(
         const sections = parsed.map((item, index) => {
           const row = item as Record<string, unknown>;
           return {
-            title: String(row.title || `Part ${index + 1}`),
-            body: String(row.body || row.content || ''),
+            title: asSectionField(row.title) || `Part ${index + 1}`,
+            body: asSectionField(row.body ?? row.content),
           };
         });
         return normalizeParsedSections(sections, padTo);

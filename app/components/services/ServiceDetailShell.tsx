@@ -52,10 +52,10 @@ export function ServiceInfoCard({
             : 'bg-slate-50/80 border-slate-200/80';
 
   return (
-    <section className={`rounded-2xl border p-5 md:p-6 ${toneClass}`}>
+    <div className={`rounded-2xl border p-5 md:p-6 ${toneClass}`}>
       <h3 className="mb-3 text-lg font-semibold text-foreground">{title}</h3>
       <div className="text-sm leading-relaxed text-slate-700 md:text-[0.95rem]">{children}</div>
-    </section>
+    </div>
   );
 }
 
