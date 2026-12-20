@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/app/components/ui/card'
 import { Badge } from '@/app/components/ui/badge'
 import { Button } from '@/app/components/ui/button'
+import { useReferralVisitor } from '@/app/hooks/useReferralVisitor'
 
 interface ServiceItem {
   id: string
@@ -17,6 +18,8 @@ interface ServiceItem {
 }
 
 export default function ServicesOverview({ services }: { services: ServiceItem[] }) {
+  const showDuration = useReferralVisitor()
+
   const getServiceUrl = (service: ServiceItem) => {
     switch (service.serviceType) {
       case 'technical-training':
@@ -91,7 +94,7 @@ export default function ServicesOverview({ services }: { services: ServiceItem[]
                     </CardDescription>
                   </CardHeader>
                   <CardFooter className="mt-auto flex items-center justify-between pt-0">
-                    {service.duration ? (
+                    {showDuration && service.duration ? (
                       <span className="text-sm text-muted-foreground">{service.duration}</span>
                     ) : (
                       <span />

@@ -308,7 +308,7 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
       }
       meta={
         <>
-          <Badge variant="secondary">Duration: {durationLabel}</Badge>
+          {referralCode ? <Badge variant="secondary">Duration: {durationLabel}</Badge> : null}
           {showHrdcorp ? (
             <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
               HRDCorp Claimable

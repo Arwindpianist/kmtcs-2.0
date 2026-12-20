@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { createEnquiry } from '@/app/services/enquiryService';
+import { useEffect, useState } from 'react';
+import { createEnquiry, readReferralCodeFromLocation } from '@/app/services/enquiryService';
 import { logger } from '@/app/lib/logger';
 import ServiceDetailShell, {
   ServiceInfoCard,
@@ -38,6 +38,11 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
   });
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReferralCode(readReferralCodeFromLocation());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +213,9 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
         ) : null
       }
       meta={
-        service.duration ? <Badge variant="secondary">Duration: {service.duration}</Badge> : null
+        referralCode && service.duration ? (
+          <Badge variant="secondary">Duration: {service.duration}</Badge>
+        ) : null
       }
       aside={enquiryForm}
     >

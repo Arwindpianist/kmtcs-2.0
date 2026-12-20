@@ -8,6 +8,7 @@ import { Button } from '@/app/components/ui/button';
 import { Card, CardContent } from '@/app/components/ui/card';
 import ContactCTA from '@/app/components/ContactCTA';
 import AnimatedSearchInput from '@/app/components/services/AnimatedSearchInput';
+import { useReferralVisitor } from '@/app/hooks/useReferralVisitor';
 
 interface TrainingCourse {
   id: string;
@@ -32,6 +33,7 @@ function ServiceSection({
   hrefBase,
   browseHref,
   items,
+  showDuration,
 }: {
   title: string;
   subtitle: string;
@@ -39,6 +41,7 @@ function ServiceSection({
   hrefBase: string;
   browseHref: string;
   items: Array<TrainingCourse | ConsultingService>;
+  showDuration: boolean;
 }) {
   return (
     <section className="space-y-6">
@@ -73,9 +76,13 @@ function ServiceSection({
                   {item.description}
                 </p>
                 <div className="mt-5 flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    {item.duration || 'Duration upon request'}
-                  </span>
+                  {showDuration ? (
+                    <span className="text-xs text-muted-foreground">
+                      {item.duration || 'Duration upon request'}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
                   <Button asChild size="sm">
                     <Link href={`${hrefBase}/${item.id}`}>View details</Link>
                   </Button>
@@ -109,6 +116,7 @@ export default function ServicesPageClient({
   consultingServices,
 }: ServicesPageClientProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const showDuration = useReferralVisitor();
 
   const filterData = (data: Array<TrainingCourse | ConsultingService>, term: string) => {
     if (!term) return data;
@@ -141,7 +149,7 @@ export default function ServicesPageClient({
         title: item.title,
         description: item.description,
         category: 'Technical',
-        duration: item.duration,
+        duration: showDuration ? item.duration : null,
         href: `/services/technical-trainings/${item.id}`,
       })),
       ...nonTechnicalTrainings.map((item) => ({
@@ -149,7 +157,7 @@ export default function ServicesPageClient({
         title: item.title,
         description: item.description,
         category: 'Non-Technical',
-        duration: item.duration,
+        duration: showDuration ? item.duration : null,
         href: `/services/non-technical-trainings/${item.id}`,
       })),
       ...consultingServices.map((item) => ({
@@ -157,11 +165,11 @@ export default function ServicesPageClient({
         title: item.title,
         description: item.description,
         category: 'Consulting',
-        duration: item.duration,
+        duration: showDuration ? item.duration : null,
         href: `/services/consulting/${item.id}`,
       })),
     ],
-    [technicalTrainings, nonTechnicalTrainings, consultingServices]
+    [technicalTrainings, nonTechnicalTrainings, consultingServices, showDuration]
   );
 
   const typingExamples = [
@@ -215,6 +223,7 @@ export default function ServicesPageClient({
           hrefBase="/services/technical-trainings"
           browseHref="/services/technical-trainings"
           items={filteredTechnical}
+          showDuration={showDuration}
         />
         <ServiceSection
           title="Non-Technical Trainings"
@@ -223,6 +232,7 @@ export default function ServicesPageClient({
           hrefBase="/services/non-technical-trainings"
           browseHref="/services/non-technical-trainings"
           items={filteredNonTechnical}
+          showDuration={showDuration}
         />
         <ServiceSection
           title="Consulting Services"
@@ -231,6 +241,7 @@ export default function ServicesPageClient({
           hrefBase="/services/consulting"
           browseHref="/services/consulting"
           items={filteredConsulting}
+          showDuration={showDuration}
         />
       </section>
 

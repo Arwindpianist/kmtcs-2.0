@@ -8,6 +8,7 @@ import { Button } from '@/app/components/ui/button';
 import { Card, CardContent } from '@/app/components/ui/card';
 import ContactCTA from '@/app/components/ContactCTA';
 import AnimatedSearchInput from '@/app/components/services/AnimatedSearchInput';
+import { useReferralVisitor } from '@/app/hooks/useReferralVisitor';
 
 export type ServiceCatalogItem = {
   id: string;
@@ -74,6 +75,7 @@ export default function ServiceCatalogPage({
   footer?: ReactNode;
 }) {
   const [searchTerm, setSearchTerm] = useState('');
+  const showDuration = useReferralVisitor();
   const styles = toneStyles[tone];
 
   const filtered = useMemo(() => {
@@ -93,10 +95,10 @@ export default function ServiceCatalogPage({
         title: item.title,
         description: item.description,
         category: categoryLabel,
-        duration: item.duration,
+        duration: showDuration ? item.duration : null,
         href: `${hrefBase}/${item.id}`,
       })),
-    [items, categoryLabel, hrefBase]
+    [items, categoryLabel, hrefBase, showDuration]
   );
 
   const typingExamples = useMemo(() => {
@@ -170,9 +172,13 @@ export default function ServiceCatalogPage({
                       {item.description}
                     </p>
                     <div className="mt-5 flex items-center justify-between gap-3">
-                      <span className="text-xs text-muted-foreground">
-                        {item.duration?.trim() || 'Duration upon request'}
-                      </span>
+                      {showDuration ? (
+                        <span className="text-xs text-muted-foreground">
+                          {item.duration?.trim() || 'Duration upon request'}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       <Button asChild size="sm">
                         <Link href={`${hrefBase}/${item.id}`}>View details</Link>
                       </Button>
