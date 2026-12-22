@@ -18,8 +18,17 @@ import {
   AdminWrapText,
 } from '@/app/components/admin/AdminUI';
 
+function courseLocality(course: { enable_local?: boolean; enable_international?: boolean }) {
+  const localOn = course.enable_local !== false;
+  const intlOn = course.enable_international !== false;
+  if (localOn && intlOn) return 'both';
+  if (localOn) return 'local';
+  return 'international';
+}
+
 interface TrainingCourse {
   id?: string;
+  locality?: 'both' | 'local' | 'international';
   title: string;
   description: string;
   duration: string;
@@ -33,6 +42,8 @@ interface TrainingCourse {
   hrdcorp_approval_no: string;
   service_type?: 'technical_training' | 'non_technical_training';
   status: boolean;
+  enable_local?: boolean;
+  enable_international?: boolean;
   created_at?: string;
   brochure_url?: string;
   brochure_file_name?: string;
@@ -64,7 +75,12 @@ export default function TechnicalTrainingsAdmin() {
         throw new Error('Failed to fetch courses');
       }
       const result = await response.json();
-      setCourses(result.data || []);
+      setCourses(
+        (result.data || []).map((course: TrainingCourse) => ({
+          ...course,
+          locality: courseLocality(course),
+        }))
+      );
     } catch (error) {
       console.error('Error loading courses:', error);
     } finally {
@@ -268,6 +284,19 @@ export default function TechnicalTrainingsAdmin() {
               )
             },
             {
+              key: 'locality',
+              label: 'Locality',
+              sortable: true,
+              width: '10%',
+              headerClassName: 'text-left',
+              cellClassName: 'whitespace-nowrap',
+              render: (course: TrainingCourse) => {
+                const locality = course.locality || courseLocality(course);
+                const label = locality === 'both' ? 'Both' : locality === 'local' ? 'Local' : 'International';
+                return <AdminBadge tone="slate">{label}</AdminBadge>;
+              }
+            },
+            {
               key: 'brochure_url',
               label: 'Brochure',
               sortable: false,
@@ -334,6 +363,16 @@ export default function TechnicalTrainingsAdmin() {
               options: [
                 { value: 'true', label: 'Active' },
                 { value: 'false', label: 'Inactive' }
+              ]
+            },
+            {
+              key: 'locality',
+              label: 'Locality',
+              type: 'select',
+              options: [
+                { value: 'both', label: 'Both' },
+                { value: 'local', label: 'Local only' },
+                { value: 'international', label: 'International only' }
               ]
             }
           ]}

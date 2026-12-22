@@ -62,8 +62,8 @@ async function listActiveConsultants() {
 
 async function homeMarkdown(): Promise<string> {
   const [technical, nonTechnical, consulting] = await Promise.all([
-    listCatalogRecords('technical_trainings', 'true', '6'),
-    listCatalogRecords('non_technical_trainings', 'true', '6'),
+    listCatalogRecords('technical_trainings', 'true', '6', { locality: 'local' }),
+    listCatalogRecords('non_technical_trainings', 'true', '6', { locality: 'local' }),
     listCatalogRecords('consulting_services', 'true', '6'),
   ]);
 
@@ -164,7 +164,12 @@ async function catalogListMarkdown(
   table: 'technical_trainings' | 'non_technical_trainings' | 'consulting_services',
   pathPrefix: string
 ): Promise<string> {
-  const { data } = await listCatalogRecords(table, 'true', null);
+  const { data } = await listCatalogRecords(
+    table,
+    'true',
+    null,
+    table === 'consulting_services' ? undefined : { locality: 'local' }
+  );
   const lines = ((data ?? []) as Record<string, unknown>[])
     .map((item) => {
       const id = asString(item.id).trim();
@@ -192,6 +197,12 @@ async function catalogDetailMarkdown(
 ): Promise<string | null> {
   const { data, error } = await getCatalogRecordById(table, id);
   if (error || !data) return null;
+  if (
+    (table === 'technical_trainings' || table === 'non_technical_trainings') &&
+    data.enable_local === false
+  ) {
+    return null;
+  }
 
   const title = asString(data.title).trim() || kind;
   const path =

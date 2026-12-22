@@ -226,12 +226,12 @@ function PartnerLinkModeFields({
   enableIntl,
   intlDuration,
   intlPrice,
-  intlCurrency,
+  intlCurrency: _intlCurrency,
   onEnableLocalChange,
   onEnableIntlChange,
   onIntlDurationChange,
   onIntlPriceChange,
-  onIntlCurrencyChange,
+  onIntlCurrencyChange: _onIntlCurrencyChange,
 }: {
   idPrefix: string;
   enableLocal: boolean;
@@ -297,7 +297,7 @@ function PartnerLinkModeFields({
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">
               International price
-              {intlCurrency === 'usd' ? ' (USD)' : intlCurrency === 'myr' ? ' (MYR)' : ''}
+              {' (USD)'}
             </label>
             <input
               type="number"
@@ -305,24 +305,15 @@ function PartnerLinkModeFields({
               step="0.01"
               value={intlPrice}
               onChange={(e) => onIntlPriceChange(e.target.value)}
-              placeholder={intlCurrency === 'usd' ? 'e.g. 1500 USD' : 'Optional'}
+              placeholder="e.g. 1500 USD"
               className={adminFieldClass}
             />
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">Currency</label>
-            <Select
-              value={intlCurrency}
-              onValueChange={(value) => onIntlCurrencyChange(value as IntlCurrency)}
-            >
-              <SelectTrigger className={adminFieldClass}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="usd">USD</SelectItem>
-                <SelectItem value="myr">MYR</SelectItem>
-              </SelectContent>
-            </Select>
+            <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              USD
+            </p>
           </div>
         </div>
       ) : null}

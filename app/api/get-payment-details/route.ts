@@ -1,49 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { runNeonQuery } from '@/app/lib/db/neon';
-import { markCommissionReadyByReferral } from '@/app/lib/db/contactRepository';
+import { getStripeClient } from '@/app/lib/payments/stripeClient';
+import { recordVerifiedPayment } from '@/app/lib/payments/record';
 import { serverLogger } from '@/app/lib/logger';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-02-24.acacia',
-});
-
-let paymentsTableReady = false;
-
-async function ensurePaymentsTable() {
-  if (paymentsTableReady) return;
-
-  await runNeonQuery('CREATE EXTENSION IF NOT EXISTS pgcrypto');
-  await runNeonQuery(`
-    CREATE TABLE IF NOT EXISTS payments (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      stripe_session_id TEXT UNIQUE,
-      stripe_payment_intent_id TEXT UNIQUE,
-      amount_total INTEGER,
-      currency TEXT,
-      customer_email TEXT,
-      product_name TEXT,
-      payment_status TEXT,
-      referral_code TEXT,
-      referral_partner_id UUID,
-      pax INTEGER,
-      training_table TEXT,
-      training_id UUID,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await runNeonQuery(`
-    ALTER TABLE payments
-      ADD COLUMN IF NOT EXISTS stripe_payment_intent_id TEXT,
-      ADD COLUMN IF NOT EXISTS referral_code TEXT,
-      ADD COLUMN IF NOT EXISTS referral_partner_id UUID,
-      ADD COLUMN IF NOT EXISTS pax INTEGER,
-      ADD COLUMN IF NOT EXISTS training_table TEXT,
-      ADD COLUMN IF NOT EXISTS training_id UUID
-  `);
-
-  paymentsTableReady = true;
-}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -54,6 +13,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const stripe = getStripeClient();
     const session = await stripe.checkout.sessions.retrieve(sessionId, {
       expand: ['line_items.data.price.product'],
     });
@@ -62,51 +22,48 @@ export async function GET(request: NextRequest) {
       const lineItem = session.line_items?.data[0];
       const productName = (lineItem?.price?.product as Stripe.Product)?.name || 'Unknown Product';
       const referralCode = session.metadata?.referral_code || null;
+      const quoteId = session.metadata?.quote_id || null;
 
       try {
-        await ensurePaymentsTable();
-        await runNeonQuery(
-          `
-          INSERT INTO payments (
-            stripe_session_id,
-            amount_total,
-            currency,
-            customer_email,
-            product_name,
-            payment_status,
-            referral_code,
-            training_table,
-            training_id
-          )
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-          ON CONFLICT (stripe_session_id) DO NOTHING
-          `,
-          [
-            session.id,
-            session.amount_total,
-            session.currency,
-            session.customer_details?.email ?? null,
-            productName,
-            session.payment_status,
-            referralCode,
-            session.metadata?.serviceType || null,
-            session.metadata?.serviceId || null,
-          ]
-        );
-
-        if (referralCode) {
-          await markCommissionReadyByReferral({
-            referralCode,
-            email: session.customer_details?.email ?? null,
-            trainingId: session.metadata?.serviceId || null,
-          });
-        }
+        const consulting = session.metadata?.serviceType === 'consulting';
+        await recordVerifiedPayment({
+          quoteId,
+          provider: 'stripe',
+          stripeSessionId: session.id,
+          stripePaymentIntentId:
+            typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null,
+          amountSen: session.amount_total || 0,
+          currency: session.currency || 'myr',
+          customerEmail: session.customer_details?.email ?? null,
+          productName,
+          paymentStatus: session.payment_status,
+          referralCode,
+          trainingTable: consulting ? null : session.metadata?.training_table || null,
+          trainingId: consulting ? null : session.metadata?.training_id || null,
+          consultingServiceId: consulting
+            ? session.metadata?.consulting_service_id || session.metadata?.serviceId || null
+            : session.metadata?.consulting_service_id || null,
+          paymentLinkId: session.metadata?.payment_link_id || null,
+          localityMode: session.metadata?.locality_mode || null,
+          pax: session.metadata?.pax ? Number(session.metadata.pax) : null,
+        });
       } catch (dbError) {
         serverLogger.error('Error saving payment to Neon:', dbError);
+        if (quoteId) {
+          const message = dbError instanceof Error ? dbError.message : 'Failed to record payment';
+          return NextResponse.json({ error: message }, { status: 400 });
+        }
       }
     }
 
-    return NextResponse.json(session);
+    return NextResponse.json({
+      id: session.id,
+      amount_total: session.amount_total,
+      currency: session.currency,
+      customer_details: session.customer_details,
+      payment_status: session.payment_status,
+      metadata: session.metadata,
+    });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to fetch payment details';
     return NextResponse.json({ error: message }, { status: 500 });

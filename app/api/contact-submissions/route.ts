@@ -7,6 +7,7 @@ import {
   type ContactSubmissionType,
 } from '@/app/lib/db/contactRepository';
 import { getReferralPartnerByCode } from '@/app/lib/db/referralRepository';
+import { coerceLocalityModeForPartner, resolveLocalityMode } from '@/app/lib/trainingPresentation';
 import { serverLogger } from '@/app/lib/logger';
 
 type ContactSubmissionRecord = Record<string, unknown>;
@@ -68,12 +69,20 @@ export async function POST(request: NextRequest) {
         ? body.referral_partner_id.trim()
         : null;
 
-    if (referralCode && !referralPartnerId) {
-      const partner = await getReferralPartnerByCode(referralCode);
-      if (partner && partner.status === 'approved') {
-        referralPartnerId = partner.id;
-      }
+    const partner = referralCode ? await getReferralPartnerByCode(referralCode) : null;
+    if (partner && partner.status === 'approved' && !referralPartnerId) {
+      referralPartnerId = partner.id;
     }
+
+    const singleModePartner =
+      partner?.status === 'approved' &&
+      Boolean(partner.enable_local_links) !== Boolean(partner.enable_international_links);
+    const localityMode = singleModePartner
+      ? coerceLocalityModeForPartner(
+          resolveLocalityMode(typeof body.locality_mode === 'string' ? body.locality_mode : null),
+          partner
+        )
+      : body.locality_mode || null;
 
     const submissionType = VALID_SUBMISSION_TYPES.has(body.submission_type)
       ? (body.submission_type as ContactSubmissionType)
@@ -112,7 +121,7 @@ export async function POST(request: NextRequest) {
       hr_phone: body.hr_phone?.trim?.() || body.hr_phone || null,
       country: body.country?.trim?.() || body.country || null,
       nationality: body.nationality?.trim?.() || body.nationality || null,
-      locality_mode: body.locality_mode || null,
+      locality_mode: localityMode,
     });
 
     const entries = Object.entries(payload);

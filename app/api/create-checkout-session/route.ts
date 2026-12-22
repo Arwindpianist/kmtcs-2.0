@@ -1,59 +1,61 @@
-import { NextResponse } from 'next/server'
-import Stripe from 'stripe'
-import { serverLogger } from '@/app/lib/logger'
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-02-24.acacia',
-})
-
-function normalizeCurrency(value: unknown): 'myr' | 'usd' {
-  const currency = String(value || 'myr').trim().toLowerCase()
-  return currency === 'usd' ? 'usd' : 'myr'
-}
+import { NextResponse } from 'next/server';
+import { priceCheckout } from '@/app/lib/payments/pricing';
+import { createLockedQuote } from '@/app/lib/payments/quotes';
+import { FxUnavailableError } from '@/app/lib/payments/fx';
+import { getStripeClient } from '@/app/lib/payments/stripeClient';
+import { publicOrigin } from '@/app/lib/payments/money';
+import { serverLogger } from '@/app/lib/logger';
 
 export async function POST(request: Request) {
   try {
-    const { serviceId, serviceType, title, price, currency } = await request.json()
-    const selectedCurrency = normalizeCurrency(currency)
-    const amount = Number(price)
+    const body = await request.json();
+    const priced = await priceCheckout({
+      consulting_service_id: body.consulting_service_id || body.serviceId,
+    });
+    const quote = await createLockedQuote({
+      priced,
+      customerName: typeof body.customer_name === 'string' ? body.customer_name.trim() : null,
+      customerEmail:
+        typeof body.customer_email === 'string' ? body.customer_email.trim().toLowerCase() : null,
+    });
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'Invalid price' }, { status: 400 })
-    }
-
+    const stripe = getStripeClient();
+    const origin = publicOrigin(request);
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [
         {
           price_data: {
-            currency: selectedCurrency,
+            currency: 'myr',
             product_data: {
-              name: title,
-              metadata: {
-                serviceId,
-                serviceType,
-              },
+              name: priced.title,
             },
-            unit_amount: Math.round(amount * 100),
+            unit_amount: quote.charge_amount_sen,
           },
           quantity: 1,
         },
       ],
       mode: 'payment',
-      success_url: `${process.env.NEXT_PUBLIC_URL}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_URL}/services/${serviceType}/${serviceId}?canceled=true`,
+      success_url: `${origin}/success?session_id={CHECKOUT_SESSION_ID}&quote_id=${quote.id}`,
+      cancel_url: `${origin}/services/consulting/${priced.consultingServiceId}?canceled=true`,
       metadata: {
-        serviceId,
-        serviceType,
-        title,
-        currency: selectedCurrency,
+        quote_id: quote.id,
+        serviceId: priced.consultingServiceId || '',
+        consulting_service_id: priced.consultingServiceId || '',
+        serviceType: 'consulting',
+        title: priced.title,
+        currency: 'myr',
+        pax: '1',
       },
-    })
+    });
 
-    return NextResponse.json({ url: session.url })
+    return NextResponse.json({ url: session.url, quoteId: quote.id });
   } catch (err: unknown) {
-    serverLogger.error('Create checkout session error:', err)
-    const message = err instanceof Error ? err.message : 'Failed to create checkout session'
-    return NextResponse.json({ error: message }, { status: 500 })
+    if (err instanceof FxUnavailableError) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
+    serverLogger.error('Create checkout session error:', err);
+    const message = err instanceof Error ? err.message : 'Failed to create checkout session';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -57,8 +57,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const [technical, nonTechnical, consulting, news] = await Promise.all([
-      listCatalogRecords('technical_trainings', 'true', null),
-      listCatalogRecords('non_technical_trainings', 'true', null),
+      listCatalogRecords('technical_trainings', 'true', null, { locality: 'local' }),
+      listCatalogRecords('non_technical_trainings', 'true', null, { locality: 'local' }),
       listCatalogRecords('consulting_services', 'true', null),
       listNews({ status: 'true' }),
     ]);

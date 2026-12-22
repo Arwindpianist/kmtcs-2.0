@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
         pax,
         unit_amount: unitAmount,
         total_amount: unitAmount * pax,
-        currency: partner.intl_currency,
+        currency: 'usd',
         duration_days: partner.intl_duration_days,
         locality_mode: lead.locality_mode || 'international',
         status: 'draft',

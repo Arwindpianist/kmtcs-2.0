@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getReferralPartnerByCode } from '@/app/lib/db/referralRepository';
 import { runNeonQuery } from '@/app/lib/db/neon';
+import { courseEnablesLocality, getCatalogRecordById } from '@/app/lib/db/catalogRepository';
 import { ensureContactSubmissionSchema } from '@/app/lib/db/contactRepository';
 import { createProformaInvoice, getProformaInvoiceById } from '@/app/lib/db/proformaRepository';
 import { buildProformaPdfBuffer } from '@/app/lib/proformaPdf';
-import { resolveLocalityMode, formatMoney } from '@/app/lib/trainingPresentation';
+import {
+  coerceLocalityModeForPartner,
+  formatMoney,
+  resolveLocalityMode,
+} from '@/app/lib/trainingPresentation';
 import { sendHrProformaEmail } from '@/app/lib/emailService';
 import { serverLogger } from '@/app/lib/logger';
 
@@ -61,7 +66,8 @@ export async function POST(request: NextRequest) {
       typeof body.referral_code === 'string' && body.referral_code.trim()
         ? body.referral_code.trim().toUpperCase()
         : null;
-    const mode = resolveLocalityMode(body.mode);
+    const partnerForMode = referralCode ? await getReferralPartnerByCode(referralCode) : null;
+    const mode = coerceLocalityModeForPartner(resolveLocalityMode(body.mode), partnerForMode);
     const paxRaw = Number.parseInt(String(body.pax ?? '1'), 10);
     const pax = Number.isFinite(paxRaw) && paxRaw > 0 ? Math.min(paxRaw, 250) : 1;
 
@@ -90,7 +96,7 @@ export async function POST(request: NextRequest) {
       if (!referralCode) {
         return NextResponse.json({ error: 'Referral code required' }, { status: 400 });
       }
-      const partner = await getReferralPartnerByCode(referralCode);
+      const partner = partnerForMode;
       if (!partner || partner.status !== 'approved' || !partner.enable_international_links) {
         return NextResponse.json({ error: 'International partner unavailable' }, { status: 400 });
       }
@@ -99,7 +105,7 @@ export async function POST(request: NextRequest) {
       }
       partnerId = partner.id;
       unitAmount = Number(partner.intl_price);
-      currency = partner.intl_currency;
+      currency = 'usd';
       durationDays = partner.intl_duration_days;
     } else {
       return NextResponse.json(
@@ -110,13 +116,22 @@ export async function POST(request: NextRequest) {
 
     const table =
       trainingTable === 'non_technical_trainings' ? 'non_technical_trainings' : 'technical_trainings';
-    const trainingResult = await runNeonQuery<{ id: string; title: string }>(
-      `SELECT id, title FROM ${table} WHERE id = $1 LIMIT 1`,
-      [trainingId]
-    );
-    const training = trainingResult.rows[0];
+    const trainingLookup = await getCatalogRecordById(table, trainingId);
+    const training = trainingLookup.data as {
+      id: string;
+      title: string;
+      status?: boolean;
+      enable_local?: boolean;
+      enable_international?: boolean;
+    } | null;
     if (!training) {
       return NextResponse.json({ error: 'Training not found' }, { status: 404 });
+    }
+    if (!courseEnablesLocality(training, mode)) {
+      return NextResponse.json(
+        { error: 'This course is not available for the selected locality' },
+        { status: 400 }
+      );
     }
 
     await ensureContactSubmissionSchema();

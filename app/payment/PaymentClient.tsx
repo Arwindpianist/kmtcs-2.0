@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { loadStripe } from '@stripe/stripe-js';
-import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { toast } from 'sonner';
 import { createEnquiry } from '@/app/services/enquiryService';
 import { COUNTRY_OPTIONS, findCountry } from '@/app/lib/localityOptions';
 import { formatMoney, resolveLocalityMode } from '@/app/lib/trainingPresentation';
+import CheckoutChooser from '@/app/components/payments/CheckoutChooser';
 import { Button } from '@/app/components/ui/button';
 import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
@@ -19,8 +18,6 @@ import {
   SelectValue,
 } from '@/app/components/ui/select';
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '');
-
 type PaymentOption = 'pay_now' | 'proforma' | 'quote' | 'custom';
 
 type ContextState = {
@@ -30,60 +27,34 @@ type ContextState = {
   durationDays: number;
   partnerName?: string | null;
   canPayNow: boolean;
+  amountMode?: 'total' | 'per_head';
+  localityMode?: 'local' | 'international';
 };
 
-function PayNowForm({
-  onDone,
-}: {
-  onDone: () => void;
-}) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!stripe || !elements) return;
-    setSubmitting(true);
-    try {
-      const { error } = await stripe.confirmPayment({
-        elements,
-        confirmParams: {
-          return_url: `${window.location.origin}/success`,
-        },
-      });
-      if (error) {
-        toast.error(error.message || 'Payment failed');
-        setSubmitting(false);
-        return;
-      }
-      onDone();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Payment failed');
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <PaymentElement />
-      <Button type="submit" disabled={!stripe || submitting} className="w-full">
-        {submitting ? 'Processing…' : 'Pay now'}
-      </Button>
-    </form>
-  );
-}
+type QuoteState = {
+  quoteId: string;
+  displayCurrency: string;
+  displayAmount: number;
+  chargeAmount: number;
+  chargeCurrency: string;
+  expiresAt: string;
+  fxRate?: number | null;
+  pax: number;
+};
 
 export default function PaymentClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const trainingTable = searchParams.get('training_table') || '';
-  const trainingId = searchParams.get('training_id') || '';
+  const paymentLinkId = searchParams.get('payment_link_id') || '';
+  const trainingTableParam = searchParams.get('training_table') || '';
+  const trainingIdParam = searchParams.get('training_id') || '';
   const referralCode = (searchParams.get('ref') || '').toUpperCase() || null;
   const mode = resolveLocalityMode(searchParams.get('mode'));
 
+  const [trainingTable, setTrainingTable] = useState(trainingTableParam);
+  const [trainingId, setTrainingId] = useState(trainingIdParam);
   const [option, setOption] = useState<PaymentOption>(
-    mode === 'international' ? 'pay_now' : 'quote'
+    paymentLinkId || mode === 'international' ? 'pay_now' : 'quote'
   );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -98,53 +69,91 @@ export default function PaymentClient() {
   const [message, setMessage] = useState('');
   const [context, setContext] = useState<ContextState | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
-  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [quote, setQuote] = useState<QuoteState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [contextError, setContextError] = useState<string | null>(null);
 
   const country = findCountry(countryCode);
   const phone = `${country.dial}${phoneLocal.replace(/^\+/, '').replace(/\s+/g, '')}`;
+  const localityMode = context?.localityMode || mode;
+  const isPaymentLink = Boolean(paymentLinkId);
 
   const needsHr = option === 'proforma' || option === 'quote' || option === 'custom';
   const totalLabel = useMemo(() => {
     if (!context?.unitAmount) return null;
-    return formatMoney(context.unitAmount * pax, context.currency);
+    const quantity = context.amountMode === 'total' ? 1 : pax;
+    return formatMoney(context.unitAmount * quantity, context.currency);
   }, [context, pax]);
 
   useEffect(() => {
     const load = async () => {
-      if (!trainingTable || !trainingId) {
-        setLoadingContext(false);
-        return;
-      }
+      setLoadingContext(true);
+      setContextError(null);
       try {
+        if (paymentLinkId) {
+          const res = await fetch(
+            `/api/payment-link-context?payment_link_id=${encodeURIComponent(paymentLinkId)}`
+          );
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to load payment link');
+          setTrainingTable(data.trainingTable);
+          setTrainingId(data.trainingId);
+          setContext({
+            title: data.title,
+            unitAmount: data.unitAmount,
+            currency: data.displayCurrency,
+            durationDays: data.durationDays || 3,
+            partnerName: data.companyName || data.customerName,
+            canPayNow: true,
+            amountMode: data.amountMode,
+            localityMode: data.localityMode,
+          });
+          if (data.customerName) setName(data.customerName);
+          if (data.customerEmail) setEmail(data.customerEmail);
+          if (data.companyName) setCompany(data.companyName);
+          setOption('pay_now');
+          return;
+        }
+
+        if (!trainingTableParam || !trainingIdParam) {
+          setLoadingContext(false);
+          return;
+        }
+
         const res = await fetch(
-          `/api/payment-context?training_table=${encodeURIComponent(trainingTable)}&training_id=${encodeURIComponent(trainingId)}&ref=${encodeURIComponent(referralCode || '')}&mode=${mode === 'international' ? 'intl' : 'local'}`
+          `/api/payment-context?training_table=${encodeURIComponent(trainingTableParam)}&training_id=${encodeURIComponent(trainingIdParam)}&ref=${encodeURIComponent(referralCode || '')}&mode=${mode === 'international' ? 'intl' : 'local'}`
         );
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to load payment context');
-        setContext(data);
+        setContext({ ...data, localityMode: data.mode });
         if (!data.canPayNow && option === 'pay_now') setOption('quote');
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Failed to load payment context');
+        const message = err instanceof Error ? err.message : 'Failed to load payment context';
+        setContextError(message);
+        toast.error(message);
       } finally {
         setLoadingContext(false);
       }
     };
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trainingTable, trainingId, referralCode, mode]);
+  }, [paymentLinkId, trainingTableParam, trainingIdParam, referralCode, mode]);
 
   useEffect(() => {
     const selected = findCountry(countryCode);
     setNationality(selected.nationality);
   }, [countryCode]);
 
+  useEffect(() => {
+    setQuote(null);
+  }, [pax, paymentLinkId, trainingId, localityMode]);
+
   const validateBase = () => {
     if (!name.trim() || !email.trim()) {
       toast.error('Name and email are required');
       return false;
     }
-    if (!trainingTable || !trainingId) {
+    if (!isPaymentLink && (!trainingTable || !trainingId)) {
       toast.error('Missing training context');
       return false;
     }
@@ -163,14 +172,15 @@ export default function PaymentClient() {
     }
     setBusy(true);
     try {
-      const res = await fetch('/api/create-payment-intent', {
+      const res = await fetch('/api/payment-quotes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          payment_link_id: paymentLinkId || undefined,
           training_table: trainingTable,
           training_id: trainingId,
           referral_code: referralCode,
-          mode: 'intl',
+          mode: localityMode === 'international' ? 'intl' : 'local',
           pax,
           customer_name: name,
           customer_email: email,
@@ -178,8 +188,16 @@ export default function PaymentClient() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Unable to start payment');
-      setClientSecret(data.clientSecret);
-      toast.success('Enter your card details below');
+      setQuote({
+        quoteId: data.quoteId,
+        displayCurrency: data.displayCurrency,
+        displayAmount: data.displayAmount,
+        chargeAmount: data.chargeAmount,
+        chargeCurrency: data.chargeCurrency,
+        expiresAt: data.expiresAt,
+        fxRate: data.fxRate,
+        pax: data.pax,
+      });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to start payment');
     } finally {
@@ -254,7 +272,7 @@ export default function PaymentClient() {
         hr_phone: hrPhone || null,
         country: country.name,
         nationality,
-        locality_mode: mode,
+        locality_mode: localityMode,
         pax,
         commission_status: referralCode ? 'commission_pending' : null,
         require_hr: true,
@@ -276,7 +294,16 @@ export default function PaymentClient() {
     );
   }
 
-  if (!trainingTable || !trainingId || !context) {
+  if (contextError) {
+    return (
+      <main className="container mx-auto max-w-3xl px-4 py-16">
+        <h1 className="text-2xl font-bold">Payment</h1>
+        <p className="mt-2 text-muted-foreground">{contextError}</p>
+      </main>
+    );
+  }
+
+  if ((!isPaymentLink && (!trainingTable || !trainingId)) || !context) {
     return (
       <main className="container mx-auto max-w-3xl px-4 py-16">
         <h1 className="text-2xl font-bold">Payment</h1>
@@ -377,36 +404,38 @@ export default function PaymentClient() {
           </div>
         </div>
 
-        <div className="space-y-2">
-          <Label>Payment option</Label>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(
-              [
-                ['pay_now', 'Pay now', context.canPayNow],
-                ['proforma', 'Proforma invoice', context.canPayNow],
-                ['quote', 'Request quote', true],
-                ['custom', 'Custom training', true],
-              ] as const
-            ).map(([value, label, enabled]) => (
-              <button
-                key={value}
-                type="button"
-                disabled={!enabled}
-                onClick={() => {
-                  setOption(value);
-                  setClientSecret(null);
-                }}
-                className={`rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
-                  option === value
-                    ? 'border-blue-600 bg-blue-50 text-blue-800'
-                    : 'border-slate-200 hover:bg-slate-50'
-                } disabled:cursor-not-allowed disabled:opacity-40`}
-              >
-                {label}
-              </button>
-            ))}
+        {!isPaymentLink ? (
+          <div className="space-y-2">
+            <Label>Payment option</Label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ['pay_now', 'Pay now', context.canPayNow],
+                  ['proforma', 'Proforma invoice', context.canPayNow],
+                  ['quote', 'Request quote', true],
+                  ['custom', 'Custom training', true],
+                ] as const
+              ).map(([value, label, enabled]) => (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={!enabled}
+                  onClick={() => {
+                    setOption(value);
+                    setQuote(null);
+                  }}
+                  className={`rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
+                    option === value
+                      ? 'border-blue-600 bg-blue-50 text-blue-800'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  } disabled:cursor-not-allowed disabled:opacity-40`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         {needsHr ? (
           <div className="grid gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 sm:grid-cols-2">
@@ -452,16 +481,30 @@ export default function PaymentClient() {
           </div>
         )}
 
-        {option === 'pay_now' && !clientSecret ? (
+        {option === 'pay_now' && !quote ? (
           <Button onClick={startPayNow} disabled={busy} className="w-full">
-            {busy ? 'Preparing…' : `Continue to card payment${totalLabel ? ` (${totalLabel})` : ''}`}
+            {busy ? 'Preparing quote…' : `Continue to payment${totalLabel ? ` (${totalLabel})` : ''}`}
           </Button>
         ) : null}
 
-        {option === 'pay_now' && clientSecret ? (
-          <Elements stripe={stripePromise} options={{ clientSecret }}>
-            <PayNowForm onDone={() => undefined} />
-          </Elements>
+        {option === 'pay_now' && quote ? (
+          <CheckoutChooser
+            quote={quote}
+            customerName={name}
+            customerEmail={email}
+            checkout={{
+              payment_link_id: paymentLinkId || undefined,
+              training_table: trainingTable,
+              training_id: trainingId,
+              referral_code: referralCode,
+              mode: localityMode === 'international' ? 'intl' : 'local',
+              pax,
+            }}
+            onQuoteExpired={() => {
+              setQuote(null);
+              toast.error('This payment quote expired. Request a new quote to continue.');
+            }}
+          />
         ) : null}
 
         {option === 'proforma' ? (

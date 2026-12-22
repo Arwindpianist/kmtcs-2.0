@@ -63,6 +63,8 @@ export default async function ReferralPartnerPage({ params }: PageProps) {
       trainingTable === 'technical_trainings'
         ? `/services/technical-trainings/${row.id}`
         : `/services/non-technical-trainings/${row.id}`,
+    enable_local: row.enable_local !== false,
+    enable_international: row.enable_international !== false,
   });
 
   const trainings = [
@@ -85,7 +87,7 @@ export default async function ReferralPartnerPage({ params }: PageProps) {
         enable_international_links: partner.enable_international_links,
         intl_duration_days: partner.intl_duration_days,
         intl_price: partner.intl_price,
-        intl_currency: partner.intl_currency,
+        intl_currency: 'usd',
       }}
       trainings={trainings}
     />

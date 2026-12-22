@@ -23,6 +23,7 @@ export async function GET() {
     const events = await listCalendarEvents({
       start: new Date().toISOString(),
       status: 'true',
+      publicLocalOnly: true,
       limit: '500',
     });
 

@@ -14,7 +14,7 @@ type PaymentSummary = {
   currency: string | null;
   customer_email?: string | null;
   product_name?: string | null;
-  source: 'checkout' | 'payment_intent';
+  source: 'checkout' | 'payment_intent' | 'curlec';
 };
 
 function formatPaidAmount(amountTotal: number | null | undefined, currency: string | null | undefined) {
@@ -25,22 +25,49 @@ export default function SuccessClientPage() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id');
   const paymentIntentId = searchParams.get('payment_intent');
+  const quoteId = searchParams.get('quote_id');
+  const razorpayPaymentId = searchParams.get('razorpay_payment_id');
+  const razorpayOrderId = searchParams.get('razorpay_order_id');
+  const razorpaySignature = searchParams.get('razorpay_signature');
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!sessionId && !paymentIntentId) {
+    if (!sessionId && !paymentIntentId && !razorpayPaymentId) {
       setLoading(false);
       return;
     }
 
     const fetchPayment = async () => {
       try {
-        if (paymentIntentId) {
-          const res = await fetch(`/api/confirm-payment?payment_intent=${encodeURIComponent(paymentIntentId)}`);
-          if (!res.ok) throw new Error('Failed to confirm payment');
+        if (razorpayPaymentId && razorpayOrderId && razorpaySignature && quoteId) {
+          const params = new URLSearchParams({
+            quote_id: quoteId,
+            razorpay_payment_id: razorpayPaymentId,
+            razorpay_order_id: razorpayOrderId,
+            razorpay_signature: razorpaySignature,
+          });
+          const res = await fetch(`/api/confirm-curlec?${params.toString()}`);
           const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to confirm Curlec payment');
+          setSummary({
+            id: data.id,
+            amount_total: data.amount_total,
+            currency: data.currency,
+            customer_email: data.customer_email,
+            product_name: data.product_name,
+            source: 'curlec',
+          });
+          return;
+        }
+
+        if (paymentIntentId) {
+          const params = new URLSearchParams({ payment_intent: paymentIntentId });
+          if (quoteId) params.set('quote_id', quoteId);
+          const res = await fetch(`/api/confirm-payment?${params.toString()}`);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to confirm payment');
           if (data.status !== 'succeeded') {
             throw new Error(`Payment status: ${data.status}`);
           }
@@ -56,14 +83,17 @@ export default function SuccessClientPage() {
         }
 
         const res = await fetch(`/api/get-payment-details?session_id=${sessionId}`);
-        if (!res.ok) throw new Error('Failed to fetch payment details');
         const sessionData = await res.json();
+        if (!res.ok) throw new Error(sessionData.error || 'Failed to fetch payment details');
+        if (sessionData.payment_status && sessionData.payment_status !== 'paid') {
+          throw new Error(`Payment status: ${sessionData.payment_status}`);
+        }
         setSummary({
           id: sessionData.id,
           amount_total: sessionData.amount_total,
           currency: sessionData.currency,
           customer_email: sessionData.customer_details?.email || null,
-          product_name: null,
+          product_name: sessionData.metadata?.title || null,
           source: 'checkout',
         });
       } catch (err: unknown) {
@@ -74,7 +104,7 @@ export default function SuccessClientPage() {
     };
 
     fetchPayment();
-  }, [sessionId, paymentIntentId]);
+  }, [sessionId, paymentIntentId, quoteId, razorpayPaymentId, razorpayOrderId, razorpaySignature]);
 
   if (loading) return null;
 

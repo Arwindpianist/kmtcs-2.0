@@ -8,6 +8,7 @@ import ServiceDetailShell, {
 } from '@/app/components/services/ServiceDetailShell';
 import { Badge } from '@/app/components/ui/badge';
 import { Button } from '@/app/components/ui/button';
+import CheckoutChooser from '@/app/components/payments/CheckoutChooser';
 
 interface ConsultingService {
   id: string;
@@ -39,6 +40,15 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [checkoutQuote, setCheckoutQuote] = useState<{
+    quoteId: string;
+    displayCurrency: string;
+    displayAmount: number;
+    chargeAmount: number;
+    chargeCurrency: string;
+    expiresAt: string;
+  } | null>(null);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
 
   useEffect(() => {
     setReferralCode(readReferralCodeFromLocation());
@@ -87,28 +97,43 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
 
   const handlePayment = async () => {
     if (!service.price) return;
+    if (!formData.name.trim() || !formData.email.trim()) {
+      setErrorMessage('Enter your name and email before paying.');
+      setStatus('error');
+      return;
+    }
 
+    setCheckoutBusy(true);
     try {
-      const response = await fetch('/api/create-checkout-session', {
+      const response = await fetch('/api/payment-quotes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          title: service.title,
-          description: service.description,
-          price: service.price,
-          serviceId: service.id,
-          serviceType: 'consulting',
+          consulting_service_id: service.id,
+          customer_name: formData.name,
+          customer_email: formData.email,
         }),
       });
-
-      const { url } = await response.json();
-      if (url) {
-        window.location.href = url;
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Unable to start checkout');
       }
+      setCheckoutQuote({
+        quoteId: data.quoteId,
+        displayCurrency: data.displayCurrency,
+        displayAmount: data.displayAmount,
+        chargeAmount: data.chargeAmount,
+        chargeCurrency: data.chargeCurrency,
+        expiresAt: data.expiresAt,
+      });
     } catch (error) {
-      logger.error('Error creating checkout session:', error);
+      logger.error('Error creating checkout quote:', error);
+      setStatus('error');
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to start checkout');
+    } finally {
+      setCheckoutBusy(false);
     }
   };
 
@@ -117,9 +142,26 @@ export default function ConsultingClient({ service }: { service: ConsultingServi
       {service.price ? (
         <div className="space-y-3">
           <p className="text-2xl font-bold text-foreground">RM {service.price.toFixed(2)}</p>
-          <Button type="button" className="w-full" size="lg" onClick={handlePayment}>
-            Book now
+          <Button type="button" className="w-full" size="lg" onClick={handlePayment} disabled={checkoutBusy}>
+            {checkoutBusy ? 'Preparing…' : 'Book now'}
           </Button>
+          {checkoutQuote ? (
+            <CheckoutChooser
+              quote={checkoutQuote}
+              customerName={formData.name}
+              customerEmail={formData.email}
+              checkout={{ consulting_service_id: service.id }}
+              onQuoteExpired={() => {
+                setCheckoutQuote(null);
+                setErrorMessage('This payment quote expired. Start checkout again to get a new MYR amount.');
+                setStatus('error');
+              }}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Enter your name and email below, then choose Razorpay Curlec or Stripe.
+            </p>
+          )}
         </div>
       ) : null}
 

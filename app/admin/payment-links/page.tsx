@@ -11,6 +11,7 @@ import {
   ArrowTopRightOnSquareIcon,
   ClipboardDocumentIcon,
   NoSymbolIcon,
+  PencilSquareIcon,
 } from '@heroicons/react/24/outline';
 import {
   AdminBadge,
@@ -35,6 +36,7 @@ import {
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
 type AmountMode = 'total' | 'per_head';
 type Currency = 'myr' | 'usd';
+type LocalityMode = 'local' | 'international';
 
 interface TrainingOption {
   id: string;
@@ -44,6 +46,8 @@ interface TrainingOption {
   price: number | null;
   duration: string | null;
   duration_days: number | null;
+  enable_local?: boolean;
+  enable_international?: boolean;
 }
 
 interface PaymentLinkRow {
@@ -59,7 +63,9 @@ interface PaymentLinkRow {
   customer_name: string | null;
   company_name: string | null;
   customer_email: string | null;
+  notes?: string | null;
   status: boolean;
+  locality_mode?: LocalityMode;
   created_at: string;
 }
 
@@ -68,7 +74,7 @@ interface PaymentLinkForm {
   training_table: TrainingTable;
   amount_mode: AmountMode;
   amount_myr: string;
-  currency: Currency;
+  locality_mode: LocalityMode;
   customer_name: string;
   company_name: string;
   customer_email: string;
@@ -80,16 +86,12 @@ const initialForm: PaymentLinkForm = {
   training_table: 'technical_trainings',
   amount_mode: 'total',
   amount_myr: '',
-  currency: 'myr',
+  locality_mode: 'local',
   customer_name: '',
   company_name: '',
   customer_email: '',
   notes: '',
 };
-
-function currencyLabel(currency?: string | null) {
-  return currency === 'usd' ? 'USD' : 'MYR';
-}
 
 function formatMoney(amount: number, currency?: string | null) {
   const prefix = currency === 'usd' ? 'USD' : 'RM';
@@ -103,6 +105,7 @@ export default function AdminPaymentLinksPage() {
   const [trainings, setTrainings] = useState<TrainingOption[]>([]);
   const [trainingSearch, setTrainingSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<PaymentLinkRow | null>(null);
   const [form, setForm] = useState<PaymentLinkForm>(initialForm);
 
   const loadPageData = useCallback(async () => {
@@ -124,13 +127,7 @@ export default function AdminPaymentLinksPage() {
       setRows(paymentPayload.data || []);
 
       const technicalTrainings: TrainingOption[] = (technicalPayload.data || []).map(
-        (item: {
-          id: string;
-          title: string;
-          price?: number | null;
-          duration?: string | null;
-          duration_days?: number | null;
-        }) => ({
+        (item: TrainingOption & { id: string; title: string }) => ({
           id: item.id,
           title: item.title,
           training_table: 'technical_trainings' as const,
@@ -138,16 +135,12 @@ export default function AdminPaymentLinksPage() {
           price: item.price ?? null,
           duration: item.duration ?? null,
           duration_days: item.duration_days ?? null,
+          enable_local: item.enable_local,
+          enable_international: item.enable_international,
         })
       );
       const nonTechnicalTrainings: TrainingOption[] = (nonTechnicalPayload.data || []).map(
-        (item: {
-          id: string;
-          title: string;
-          price?: number | null;
-          duration?: string | null;
-          duration_days?: number | null;
-        }) => ({
+        (item: TrainingOption & { id: string; title: string }) => ({
           id: item.id,
           title: item.title,
           training_table: 'non_technical_trainings' as const,
@@ -155,6 +148,8 @@ export default function AdminPaymentLinksPage() {
           price: item.price ?? null,
           duration: item.duration ?? null,
           duration_days: item.duration_days ?? null,
+          enable_local: item.enable_local,
+          enable_international: item.enable_international,
         })
       );
       setTrainings([...technicalTrainings, ...nonTechnicalTrainings]);
@@ -170,17 +165,25 @@ export default function AdminPaymentLinksPage() {
     loadPageData();
   }, [loadPageData]);
 
+  const localityTrainings = useMemo(() => {
+    return trainings.filter((training) =>
+      form.locality_mode === 'international'
+        ? training.enable_international !== false
+        : training.enable_local !== false
+    );
+  }, [form.locality_mode, trainings]);
+
   const filteredTrainingOptions = useMemo(() => {
     const search = trainingSearch.trim().toLowerCase();
-    if (!search) return trainings.slice(0, 8);
-    return trainings
+    if (!search) return localityTrainings.slice(0, 8);
+    return localityTrainings
       .filter(
         (training) =>
           training.title.toLowerCase().includes(search) ||
           training.training_label.toLowerCase().includes(search)
       )
       .slice(0, 8);
-  }, [trainingSearch, trainings]);
+  }, [trainingSearch, localityTrainings]);
 
   const selectedTraining = useMemo(
     () =>
@@ -190,20 +193,46 @@ export default function AdminPaymentLinksPage() {
     [form.training_id, form.training_table, trainings]
   );
 
+  const openCreate = () => {
+    setEditing(null);
+    setForm(initialForm);
+    setTrainingSearch('');
+    setShowForm(true);
+  };
+
+  const openEdit = (row: PaymentLinkRow) => {
+    setEditing(row);
+    setForm({
+      training_id: row.training_id,
+      training_table: row.training_table,
+      amount_mode: row.amount_mode,
+      amount_myr: String(row.amount_myr),
+      locality_mode: row.locality_mode || (row.currency === 'usd' ? 'international' : 'local'),
+      customer_name: row.customer_name || '',
+      company_name: row.company_name || '',
+      customer_email: row.customer_email || '',
+      notes: row.notes || '',
+    });
+    setTrainingSearch(`${row.training_title}`);
+    setShowForm(true);
+  };
+
   const handleChooseTraining = (training: TrainingOption) => {
     setForm((prev) => ({
       ...prev,
       training_id: training.id,
       training_table: training.training_table,
       amount_myr:
-        training.price != null && Number.isFinite(Number(training.price))
+        prev.locality_mode === 'local' &&
+        training.price != null &&
+        Number.isFinite(Number(training.price))
           ? String(Number(training.price))
           : prev.amount_myr,
     }));
     setTrainingSearch(`${training.title} (${training.training_label})`);
   };
 
-  const handleCreateLink = async (event: React.FormEvent) => {
+  const handleSaveLink = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
 
@@ -221,29 +250,34 @@ export default function AdminPaymentLinksPage() {
         return;
       }
 
+      const payload = {
+        ...form,
+        amount_myr: Number.parseFloat(form.amount_myr),
+        duration_days: selectedTraining?.duration_days ?? null,
+      };
+
       const response = await fetch('/api/admin/payment-links', {
-        method: 'POST',
+        method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          amount_myr: Number.parseFloat(form.amount_myr),
-          duration_days: selectedTraining?.duration_days ?? null,
-        }),
+        body: JSON.stringify(editing ? { ...payload, id: editing.id, status: editing.status } : payload),
       });
 
-      const payload = await response.json();
+      const result = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || 'Failed to create payment link');
+        throw new Error(result.error || 'Failed to save payment link');
       }
 
-      setRows((prev) => [payload.data, ...prev]);
+      setRows((prev) =>
+        editing ? prev.map((item) => (item.id === editing.id ? result.data : item)) : [result.data, ...prev]
+      );
       setForm(initialForm);
       setTrainingSearch('');
       setShowForm(false);
-      toast.success('Payment link created successfully.');
+      setEditing(null);
+      toast.success(editing ? 'Payment link updated.' : 'Payment link created successfully.');
     } catch (error) {
-      logger.error('Create payment link error:', error);
-      toast.error(error instanceof Error ? error.message : 'Failed to create payment link.');
+      logger.error('Save payment link error:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to save payment link.');
     } finally {
       setSaving(false);
     }
@@ -278,28 +312,71 @@ export default function AdminPaymentLinksPage() {
 
   if (loading) return <AdminTablePageSkeleton />;
 
+  const amountCurrency = form.locality_mode === 'international' ? 'usd' : 'myr';
+
   return (
     <AdminPageShell>
       <div className={showForm ? undefined : 'max-lg:pb-20'}>
       <AdminPageHeader
         title="Payment Link Management"
-        description="Create Stripe payment links per training with total/per-head pricing and MYR or USD."
+        description="Create reusable local or international payment links. Customers choose Curlec or Stripe on checkout."
         actions={
           <AdminPrimaryButton
             type="button"
             className="max-lg:!hidden"
-            onClick={() => setShowForm((prev) => !prev)}
+            onClick={() => (showForm ? setShowForm(false) : openCreate())}
           >
             {showForm ? 'Close Form' : 'Create Payment Link'}
           </AdminPrimaryButton>
         }
       />
 
-      <AdminFab label="Add link" hidden={showForm} onClick={() => setShowForm(true)} />
+      <AdminFab label="Add link" hidden={showForm} onClick={openCreate} />
 
       {showForm ? (
-        <AdminPanel title="New Payment Link">
-          <form onSubmit={handleCreateLink} className="space-y-5">
+        <AdminPanel title={editing ? 'Edit Payment Link' : 'New Payment Link'}>
+          <form onSubmit={handleSaveLink} className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Locality *</label>
+                <Select
+                  value={form.locality_mode}
+                  onValueChange={(value) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      locality_mode: value as LocalityMode,
+                      training_id: '',
+                    }))
+                  }
+                >
+                  <SelectTrigger className={adminFieldClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="local">Local (MYR)</SelectItem>
+                    <SelectItem value="international">International (USD display)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Amount Mode *</label>
+                <Select
+                  value={form.amount_mode}
+                  onValueChange={(value) =>
+                    setForm((prev) => ({ ...prev, amount_mode: value as AmountMode }))
+                  }
+                >
+                  <SelectTrigger className={adminFieldClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="total">Total Amount</SelectItem>
+                    <SelectItem value="per_head">Amount Per Head</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700">Training Lookup *</label>
               <input
@@ -328,7 +405,6 @@ export default function AdminPaymentLinksPage() {
                             : training.duration
                               ? ` · ${training.duration}`
                               : ''}
-                          {training.price != null ? ` · RM ${Number(training.price).toFixed(2)}` : ''}
                         </p>
                       </button>
                     ))
@@ -340,60 +416,14 @@ export default function AdminPaymentLinksPage() {
                   <p className="font-medium">
                     Selected: {selectedTraining.title} ({selectedTraining.training_label})
                   </p>
-                  <p className="mt-1">
-                    Duration:{' '}
-                    {selectedTraining.duration ||
-                      (selectedTraining.duration_days != null
-                        ? `${selectedTraining.duration_days} day(s)`
-                        : 'Not set')}
-                    {' · '}
-                    Catalog price:{' '}
-                    {selectedTraining.price != null
-                      ? `RM ${Number(selectedTraining.price).toFixed(2)}`
-                      : 'Not set'}
-                  </p>
                 </div>
               ) : null}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Amount Mode *</label>
-                <Select
-                  value={form.amount_mode}
-                  onValueChange={(value) =>
-                    setForm((prev) => ({ ...prev, amount_mode: value as AmountMode }))
-                  }
-                >
-                  <SelectTrigger className={adminFieldClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="total">Total Amount</SelectItem>
-                    <SelectItem value="per_head">Amount Per Head</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Currency *</label>
-                <Select
-                  value={form.currency}
-                  onValueChange={(value) =>
-                    setForm((prev) => ({ ...prev, currency: value as Currency }))
-                  }
-                >
-                  <SelectTrigger className={adminFieldClass}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="myr">MYR</SelectItem>
-                    <SelectItem value="usd">USD</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Amount ({currencyLabel(form.currency)}) *
+                  Amount ({amountCurrency === 'usd' ? 'USD' : 'MYR'}) *
                 </label>
                 <input
                   type="number"
@@ -405,7 +435,9 @@ export default function AdminPaymentLinksPage() {
                   placeholder="e.g. 1200.00"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Enter the amount already in the selected currency (no FX conversion).
+                  {form.locality_mode === 'international'
+                    ? 'Enter the USD display amount. Checkout charges the locked MYR equivalent.'
+                    : 'Local links charge this MYR amount.'}
                 </p>
               </div>
               <div>
@@ -444,11 +476,17 @@ export default function AdminPaymentLinksPage() {
             </div>
 
             <div className="flex justify-end gap-2">
-              <AdminSecondaryButton type="button" onClick={() => setShowForm(false)}>
+              <AdminSecondaryButton
+                type="button"
+                onClick={() => {
+                  setShowForm(false);
+                  setEditing(null);
+                }}
+              >
                 Cancel
               </AdminSecondaryButton>
               <AdminPrimaryButton type="submit" disabled={saving}>
-                {saving ? 'Creating Link...' : 'Create Stripe Payment Link'}
+                {saving ? 'Saving...' : editing ? 'Save Payment Link' : 'Create Payment Link'}
               </AdminPrimaryButton>
             </div>
           </form>
@@ -478,27 +516,43 @@ export default function AdminPaymentLinksPage() {
               ),
             },
             {
+              key: 'locality_mode',
+              label: 'Locality',
+              sortable: true,
+              width: '10%',
+              render: (item) => (
+                <AdminBadge tone="slate">
+                  {item.locality_mode === 'international' || item.currency === 'usd'
+                    ? 'International'
+                    : 'Local'}
+                </AdminBadge>
+              ),
+            },
+            {
               key: 'amount_myr',
               label: 'Amount',
               sortable: true,
-              width: '14%',
-              render: (item) => (
-                <div>
-                  <p className="font-medium text-gray-900">
-                    {formatMoney(Number(item.amount_myr || 0), item.currency)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {item.amount_mode === 'per_head' ? 'Per Head' : 'Total'} ·{' '}
-                    {currencyLabel(item.currency)}
-                  </p>
-                </div>
-              ),
+              width: '16%',
+              render: (item) => {
+                const international = item.locality_mode === 'international' || item.currency === 'usd';
+                return (
+                  <div>
+                    <p className="font-medium text-gray-900">
+                      {formatMoney(Number(item.amount_myr || 0), international ? 'usd' : 'myr')}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {item.amount_mode === 'per_head' ? 'Per Head' : 'Total'}
+                      {international ? ' · charged in MYR at checkout' : ' · MYR'}
+                    </p>
+                  </div>
+                );
+              },
             },
             {
               key: 'company_name',
               label: 'Customer / Company',
               sortable: true,
-              width: '18%',
+              width: '16%',
               render: (item) => (
                 <div>
                   <p className="text-sm text-gray-900">{item.customer_name || '-'}</p>
@@ -510,7 +564,7 @@ export default function AdminPaymentLinksPage() {
               key: 'payment_link_url',
               label: 'Payment Link',
               sortable: false,
-              width: '16%',
+              width: '12%',
               render: (item) => (
                 <AdminIconButton
                   title="Copy payment link"
@@ -551,9 +605,21 @@ export default function AdminPaymentLinksPage() {
                 { value: 'false', label: 'Inactive' },
               ],
             },
+            {
+              key: 'locality_mode',
+              label: 'Locality',
+              type: 'select',
+              options: [
+                { value: 'local', label: 'Local' },
+                { value: 'international', label: 'International' },
+              ],
+            },
           ]}
           actions={(item) => (
             <>
+              <AdminIconButton title="Edit payment link" tone="primary" onClick={() => openEdit(item)}>
+                <PencilSquareIcon className="h-4 w-4" />
+              </AdminIconButton>
               <AdminIconButton
                 title="Open payment link"
                 tone="primary"
@@ -574,7 +640,7 @@ export default function AdminPaymentLinksPage() {
               </AdminIconButton>
             </>
           )}
-          emptyMessage="No payment links found yet. Create your first Stripe payment link."
+          emptyMessage="No payment links found yet. Create your first payment link."
         />
       </motion.div>
       </div>

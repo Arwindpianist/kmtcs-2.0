@@ -12,6 +12,7 @@ import {
   setTrainingCalendarLinks,
 } from '@/app/lib/db/calendarRepository';
 import { serverLogger } from '@/app/lib/logger';
+import { revalidatePublicCatalog } from '@/app/lib/revalidatePublicCatalog';
 
 type TrainingRecord = {
   id?: string;
@@ -84,6 +85,9 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       const errorMeta = error as { message?: string; details?: string; hint?: string; code?: string };
+      if (errorMeta.message?.includes('locality')) {
+        return NextResponse.json({ error: errorMeta.message }, { status: 400 });
+      }
       serverLogger.error('Supabase error:', error);
       serverLogger.error('Error details:', {
         message: errorMeta.message,
@@ -101,6 +105,7 @@ export async function POST(request: NextRequest) {
       await setTrainingCalendarLinks('technical_trainings', String(data.id), linked_event_ids);
     }
 
+    revalidatePublicCatalog();
     return NextResponse.json({ data: await attachCalendarLinks(data, true) });
   } catch (error) {
     serverLogger.error('API error:', error);
@@ -127,6 +132,10 @@ export async function PUT(request: NextRequest) {
     const { data, error } = await updateCatalogRecord('technical_trainings', id, updateData);
 
     if (error) {
+      const errorMeta = error as { message?: string };
+      if (errorMeta.message?.includes('locality')) {
+        return NextResponse.json({ error: errorMeta.message }, { status: 400 });
+      }
       serverLogger.error('Supabase error:', error);
       return NextResponse.json(
         { error: 'Failed to update technical training' },
@@ -138,6 +147,7 @@ export async function PUT(request: NextRequest) {
       await setTrainingCalendarLinks('technical_trainings', id, linked_event_ids);
     }
 
+    revalidatePublicCatalog();
     return NextResponse.json({ data: await attachCalendarLinks(data, true) });
   } catch (error) {
     serverLogger.error('API error:', error);
@@ -171,6 +181,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    revalidatePublicCatalog();
     return NextResponse.json({ success: true });
   } catch (error) {
     serverLogger.error('API error:', error);

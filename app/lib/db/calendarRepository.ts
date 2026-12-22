@@ -137,8 +137,13 @@ export async function listCalendarEvents(params: {
   status?: string | null;
   search?: string | null;
   limit?: string | null;
+  publicLocalOnly?: boolean;
 }) {
   await ensureCalendarSchema();
+  if (params.publicLocalOnly) {
+    const { ensureTrainingLocalitySchema } = await import('@/app/lib/db/catalogRepository');
+    await ensureTrainingLocalitySchema();
+  }
 
   const values: unknown[] = [];
   const where: string[] = [];
@@ -166,6 +171,25 @@ export async function listCalendarEvents(params: {
   if (params.search) {
     values.push(`%${params.search}%`);
     where.push(`(ce.title ILIKE $${values.length} OR COALESCE(ce.description, '') ILIKE $${values.length})`);
+  }
+  if (params.publicLocalOnly) {
+    where.push(`
+      NOT EXISTS (
+        SELECT 1
+        FROM training_calendar_links hide_tcl
+        WHERE hide_tcl.calendar_event_id = ce.id
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM training_calendar_links local_tcl
+        LEFT JOIN technical_trainings tt
+          ON local_tcl.training_table = 'technical_trainings' AND tt.id = local_tcl.training_id
+        LEFT JOIN non_technical_trainings nt
+          ON local_tcl.training_table = 'non_technical_trainings' AND nt.id = local_tcl.training_id
+        WHERE local_tcl.calendar_event_id = ce.id
+          AND COALESCE(tt.enable_local, nt.enable_local, false) = true
+      )
+    `);
   }
 
   if (where.length > 0) {

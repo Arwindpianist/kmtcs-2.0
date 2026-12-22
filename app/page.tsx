@@ -81,8 +81,8 @@ async function fetchServices() {
 
     // Read catalog directly during SSG/SSR — avoid HTTP self-fetch (hangs at build when no server listens).
     const [technical, nonTechnical, consulting] = await Promise.all([
-      listCatalogRecords('technical_trainings', 'true', '3'),
-      listCatalogRecords('non_technical_trainings', 'true', '3'),
+      listCatalogRecords('technical_trainings', 'true', '3', { locality: 'local' }),
+      listCatalogRecords('non_technical_trainings', 'true', '3', { locality: 'local' }),
       listCatalogRecords('consulting_services', 'true', '3'),
     ]);
 

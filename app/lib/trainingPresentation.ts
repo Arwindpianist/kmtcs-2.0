@@ -22,6 +22,48 @@ export function resolveLocalityMode(value: string | null | undefined): LocalityM
   return 'local';
 }
 
+export type ReferralLocalityPartner = {
+  status: string;
+  enable_local_links: boolean;
+  enable_international_links: boolean;
+};
+
+export function canonicalizeReferralLocality(params: {
+  requestedMode: LocalityMode;
+  partner?: ReferralLocalityPartner | null;
+}): { mode: LocalityMode; shouldRedirect: boolean } {
+  const partner = params.partner ?? null;
+  if (!partner || partner.status !== 'approved') {
+    return { mode: params.requestedMode, shouldRedirect: false };
+  }
+
+  const localEnabled = Boolean(partner.enable_local_links);
+  const internationalEnabled = Boolean(partner.enable_international_links);
+
+  if (internationalEnabled && !localEnabled) {
+    return {
+      mode: 'international',
+      shouldRedirect: params.requestedMode !== 'international',
+    };
+  }
+
+  if (localEnabled && !internationalEnabled) {
+    return {
+      mode: 'local',
+      shouldRedirect: params.requestedMode === 'international',
+    };
+  }
+
+  return { mode: params.requestedMode, shouldRedirect: false };
+}
+
+export function coerceLocalityModeForPartner(
+  requestedMode: LocalityMode,
+  partner?: ReferralLocalityPartner | null
+): LocalityMode {
+  return canonicalizeReferralLocality({ requestedMode, partner }).mode;
+}
+
 export function buildTrainingPresentation(params: {
   mode: LocalityMode;
   partner?: ReferralPartnerRecord | null;
@@ -41,7 +83,7 @@ export function buildTrainingPresentation(params: {
       durationLabel: `${durationDays} day${durationDays === 1 ? '' : 's'}`,
       showPrice: unitPrice != null,
       unitPrice,
-      currency: partner?.intl_currency || 'usd',
+      currency: 'usd',
       showHrdcorp: false,
       primaryCta: 'payment',
       partner,

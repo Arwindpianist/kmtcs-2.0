@@ -33,6 +33,8 @@ interface TrainingCourse {
   hrdcorp_approval_no: string;
   service_type?: 'technical_training' | 'non_technical_training';
   status: boolean;
+  enable_local: boolean;
+  enable_international: boolean;
   brochure_url?: string;
   brochure_path?: string;
   brochure_file_name?: string;
@@ -74,7 +76,9 @@ export default function TrainingCourseForm({
     ...(hideServiceType ? {} : { service_type: 'technical_training' }),
     status: true,
     linked_event_ids: [],
-    ...initialData
+    ...initialData,
+    enable_local: initialData ? initialData.enable_local !== false : true,
+    enable_international: initialData ? initialData.enable_international !== false : true,
   });
 
   const [newObjective, setNewObjective] = useState('');
@@ -91,7 +95,9 @@ export default function TrainingCourseForm({
         ...prev,
         ...initialData,
         objectives: initialData.objectives || [''],
-        linked_event_ids: initialData.linked_event_ids || []
+        linked_event_ids: initialData.linked_event_ids || [],
+        enable_local: initialData.enable_local !== false,
+        enable_international: initialData.enable_international !== false
       }));
       setContentSections(sectionsFromStoredContents(initialData.course_contents || ''));
     }
@@ -146,6 +152,9 @@ export default function TrainingCourseForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.enable_local && !formData.enable_international) {
+      return;
+    }
     const cleanData = {
       ...formData,
       objectives: formData.objectives.filter(obj => obj.trim() !== ''),
@@ -468,7 +477,7 @@ export default function TrainingCourseForm({
         </p>
       </div>
 
-      <div className="rounded-lg bg-white p-6 shadow">
+      <div className="rounded-lg bg-white p-6 shadow space-y-5">
         <div className="flex items-center justify-between gap-4">
           <div>
             <Label htmlFor="status" className="text-sm font-medium text-gray-900">
@@ -482,6 +491,35 @@ export default function TrainingCourseForm({
             onCheckedChange={(checked) => handleInputChange('status', checked)}
           />
         </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <Label htmlFor="enable_local" className="text-sm font-medium text-gray-900">
+              Local
+            </Label>
+            <p className="text-xs text-gray-500">Show on the local public catalogue and local referral links</p>
+          </div>
+          <Switch
+            id="enable_local"
+            checked={formData.enable_local}
+            onCheckedChange={(checked) => handleInputChange('enable_local', checked)}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <Label htmlFor="enable_international" className="text-sm font-medium text-gray-900">
+              International
+            </Label>
+            <p className="text-xs text-gray-500">Available through international referral and payment links</p>
+          </div>
+          <Switch
+            id="enable_international"
+            checked={formData.enable_international}
+            onCheckedChange={(checked) => handleInputChange('enable_international', checked)}
+          />
+        </div>
+        {!formData.enable_local && !formData.enable_international ? (
+          <p className="text-xs text-rose-600">Enable at least one locality: local or international.</p>
+        ) : null}
       </div>
 
       {/* Form Actions */}
@@ -495,7 +533,7 @@ export default function TrainingCourseForm({
         </button>
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || (!formData.enable_local && !formData.enable_international)}
           className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
         >
           {loading ? 'Saving...' : 'Save Course'}

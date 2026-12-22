@@ -1,27 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import {
   createPaymentLinkRecord,
   ensurePaymentLinkSchema,
+  getPaymentLinkById,
   listPaymentLinks,
   setPaymentLinkStatus,
+  updatePaymentLinkRecord,
   type PaymentAmountMode,
-  type PaymentCurrency,
+  type PaymentLocalityMode,
   type PaymentTrainingTable,
 } from '@/app/lib/db/paymentLinkRepository';
-import { getCatalogRecordById } from '@/app/lib/db/catalogRepository';
+import { courseEnablesLocality, getCatalogRecordById } from '@/app/lib/db/catalogRepository';
 import { ensureCalendarSchema } from '@/app/lib/db/calendarRepository';
+import { parsePositiveAmount, sitePaymentLinkUrl } from '@/app/lib/payments/money';
+import { getStripeClient } from '@/app/lib/payments/stripeClient';
 import { serverLogger } from '@/app/lib/logger';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-  apiVersion: '2025-02-24.acacia',
-});
-
-function parsePositiveAmount(value: unknown) {
-  const parsed = Number.parseFloat(String(value ?? ''));
-  if (!Number.isFinite(parsed) || parsed <= 0) return null;
-  return Math.round(parsed * 100) / 100;
-}
 
 function isTrainingTable(value: string): value is PaymentTrainingTable {
   return value === 'technical_trainings' || value === 'non_technical_trainings';
@@ -31,8 +24,35 @@ function isAmountMode(value: string): value is PaymentAmountMode {
   return value === 'total' || value === 'per_head';
 }
 
-function isCurrency(value: string): value is PaymentCurrency {
-  return value === 'myr' || value === 'usd';
+function isLocalityMode(value: string): value is PaymentLocalityMode {
+  return value === 'local' || value === 'international';
+}
+
+async function deactivateHostedStripeLink(stripePaymentLinkId: string | null) {
+  if (!stripePaymentLinkId || !process.env.STRIPE_SECRET_KEY) return;
+  try {
+    const stripe = getStripeClient();
+    await stripe.paymentLinks.update(stripePaymentLinkId, { active: false });
+  } catch (error) {
+    serverLogger.error('Failed to deactivate hosted Stripe payment link:', error);
+  }
+}
+
+async function validateTraining(trainingTable: PaymentTrainingTable, trainingId: string, locality: PaymentLocalityMode) {
+  const trainingLookup = await getCatalogRecordById(trainingTable, trainingId);
+  const training = trainingLookup.data as {
+    title?: string;
+    duration_days?: number | null;
+    enable_local?: boolean;
+    enable_international?: boolean;
+  } | null;
+  if (!training?.title) {
+    return { error: 'Training not found', training: null };
+  }
+  if (!courseEnablesLocality(training, locality)) {
+    return { error: 'This course is not enabled for the selected locality', training: null };
+  }
+  return { error: null, training };
 }
 
 export async function GET(request: NextRequest) {
@@ -56,15 +76,11 @@ export async function POST(request: NextRequest) {
     await ensurePaymentLinkSchema();
     await ensureCalendarSchema();
 
-    if (!process.env.STRIPE_SECRET_KEY) {
-      return NextResponse.json({ error: 'Missing Stripe configuration' }, { status: 500 });
-    }
-
     const body = await request.json();
     const trainingTable = String(body.training_table || '').trim();
     const trainingId = String(body.training_id || '').trim();
     const amountMode = String(body.amount_mode || '').trim();
-    const currencyRaw = String(body.currency || 'myr').trim().toLowerCase();
+    const localityMode = String(body.locality_mode || '').trim();
     const amount = parsePositiveAmount(body.amount_myr ?? body.amount);
     const customerName = String(body.customer_name || '').trim();
     const companyName = String(body.company_name || '').trim();
@@ -77,23 +93,18 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-
     if (!trainingId) {
       return NextResponse.json({ error: 'training_id is required' }, { status: 400 });
     }
-
     if (!isAmountMode(amountMode)) {
       return NextResponse.json({ error: 'amount_mode must be total or per_head' }, { status: 400 });
     }
-
-    if (!isCurrency(currencyRaw)) {
-      return NextResponse.json({ error: 'currency must be myr or usd' }, { status: 400 });
+    if (!isLocalityMode(localityMode)) {
+      return NextResponse.json({ error: 'locality_mode must be local or international' }, { status: 400 });
     }
-
     if (!amount) {
       return NextResponse.json({ error: 'amount must be a positive number' }, { status: 400 });
     }
-
     if (!customerName && !companyName) {
       return NextResponse.json(
         { error: 'Provide at least customer_name or company_name' },
@@ -101,101 +112,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const trainingLookup = await getCatalogRecordById(trainingTable, trainingId);
-    const training = trainingLookup.data as {
-      title?: string;
-      duration_days?: number | null;
-    } | null;
-    if (!training?.title) {
-      return NextResponse.json({ error: 'Training not found' }, { status: 404 });
+    const validated = await validateTraining(trainingTable, trainingId, localityMode);
+    if (validated.error || !validated.training) {
+      return NextResponse.json({ error: validated.error }, { status: 400 });
     }
 
     const durationDays =
       body.duration_days === null || body.duration_days === undefined || body.duration_days === ''
-        ? training.duration_days ?? null
+        ? validated.training.duration_days ?? null
         : Number.parseInt(String(body.duration_days), 10);
 
-    const amountInMinor = Math.round(amount * 100);
-    const linkLabelPrefix = amountMode === 'per_head' ? 'Per Head' : 'Total';
-    const payerLabel = companyName || customerName || 'Customer';
-    const trainingTitle = String(training.title);
-    const paymentTitle = `${trainingTitle} - ${linkLabelPrefix} Payment`;
-
-    const product = await stripe.products.create({
-      name: paymentTitle,
-      description: `Training payment for ${payerLabel}`,
-      metadata: {
-        training_table: trainingTable,
-        training_id: trainingId,
-        amount_mode: amountMode,
-        currency: currencyRaw,
-        customer_name: customerName,
-        company_name: companyName,
-      },
-    });
-
-    const price = await stripe.prices.create({
-      currency: currencyRaw,
-      unit_amount: amountInMinor,
-      product: product.id,
-      metadata: {
-        training_table: trainingTable,
-        training_id: trainingId,
-        amount_mode: amountMode,
-        currency: currencyRaw,
-      },
-    });
-
-    const lineItems =
-      amountMode === 'per_head'
-        ? [
-            {
-              price: price.id,
-              quantity: 1,
-              adjustable_quantity: { enabled: true, minimum: 1, maximum: 250 },
-            },
-          ]
-        : [{ price: price.id, quantity: 1 }];
-
-    const paymentLink = await stripe.paymentLinks.create({
-      line_items: lineItems,
-      metadata: {
-        training_table: trainingTable,
-        training_id: trainingId,
-        amount_mode: amountMode,
-        currency: currencyRaw,
-        customer_name: customerName,
-        company_name: companyName,
-        customer_email: customerEmail,
-      },
-      after_completion: {
-        type: 'redirect',
-        redirect: {
-          url: `${process.env.NEXT_PUBLIC_URL || 'http://localhost:3000'}/success`,
-        },
-      },
-    });
-
-    const data = await createPaymentLinkRecord({
+    const id = crypto.randomUUID();
+    const created = await createPaymentLinkRecord({
+      id,
       training_table: trainingTable,
       training_id: trainingId,
-      training_title: trainingTitle,
+      training_title: String(validated.training.title),
       amount_mode: amountMode,
       amount_myr: amount,
-      currency: currencyRaw,
+      currency: localityMode === 'international' ? 'usd' : 'myr',
       duration_days: Number.isFinite(durationDays as number) ? (durationDays as number) : null,
-      stripe_product_id: product.id,
-      stripe_price_id: price.id,
-      stripe_payment_link_id: paymentLink.id,
-      payment_link_url: paymentLink.url,
+      stripe_product_id: null,
+      stripe_price_id: null,
+      stripe_payment_link_id: null,
+      payment_link_url: sitePaymentLinkUrl(id, request),
       customer_name: customerName || null,
       company_name: companyName || null,
       customer_email: customerEmail || null,
       notes: notes || null,
       status: true,
+      locality_mode: localityMode,
     });
 
-    return NextResponse.json({ data }, { status: 201 });
+    return NextResponse.json({ data: created }, { status: 201 });
   } catch (error) {
     serverLogger.error('Payment links POST error:', error);
     return NextResponse.json({ error: 'Failed to create payment link' }, { status: 500 });
@@ -207,19 +156,92 @@ export async function PATCH(request: NextRequest) {
     await ensurePaymentLinkSchema();
     const body = await request.json();
     const id = String(body.id || '').trim();
-    const status = typeof body.status === 'boolean' ? body.status : null;
-    if (!id || status === null) {
-      return NextResponse.json({ error: 'id and boolean status are required' }, { status: 400 });
+    if (!id) {
+      return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    const data = await setPaymentLinkStatus(id, status);
-    if (!data) {
+    if (typeof body.status === 'boolean' && Object.keys(body).every((key) => key === 'id' || key === 'status')) {
+      const data = await setPaymentLinkStatus(id, body.status);
+      if (!data) {
+        return NextResponse.json({ error: 'Payment link not found' }, { status: 404 });
+      }
+      return NextResponse.json({ data });
+    }
+
+    const existing = await getPaymentLinkById(id);
+    if (!existing) {
       return NextResponse.json({ error: 'Payment link not found' }, { status: 404 });
     }
+
+    const trainingTable = String(body.training_table || existing.training_table).trim();
+    const trainingId = String(body.training_id || existing.training_id).trim();
+    const amountMode = String(body.amount_mode || existing.amount_mode).trim();
+    const localityMode = String(body.locality_mode || existing.locality_mode).trim();
+    const amount =
+      body.amount_myr !== undefined || body.amount !== undefined
+        ? parsePositiveAmount(body.amount_myr ?? body.amount)
+        : existing.amount_myr;
+    const customerName =
+      body.customer_name !== undefined ? String(body.customer_name || '').trim() : existing.customer_name;
+    const companyName =
+      body.company_name !== undefined ? String(body.company_name || '').trim() : existing.company_name;
+    const customerEmail =
+      body.customer_email !== undefined ? String(body.customer_email || '').trim() : existing.customer_email;
+    const notes = body.notes !== undefined ? String(body.notes || '').trim() : existing.notes;
+    const status = typeof body.status === 'boolean' ? body.status : existing.status;
+
+    if (!isTrainingTable(trainingTable) || !isAmountMode(amountMode) || !isLocalityMode(localityMode) || !amount) {
+      return NextResponse.json({ error: 'Invalid payment link update' }, { status: 400 });
+    }
+    if (!customerName && !companyName) {
+      return NextResponse.json(
+        { error: 'Provide at least customer_name or company_name' },
+        { status: 400 }
+      );
+    }
+
+    const validated = await validateTraining(trainingTable, trainingId, localityMode);
+    if (validated.error || !validated.training) {
+      return NextResponse.json({ error: validated.error }, { status: 400 });
+    }
+
+    const hosted = Boolean(existing.stripe_payment_link_id);
+    if (hosted) {
+      await deactivateHostedStripeLink(existing.stripe_payment_link_id);
+    }
+
+    const durationDays =
+      body.duration_days === undefined
+        ? existing.duration_days ?? validated.training.duration_days ?? null
+        : body.duration_days === null || body.duration_days === ''
+          ? validated.training.duration_days ?? null
+          : Number.parseInt(String(body.duration_days), 10);
+
+    const data = await updatePaymentLinkRecord(id, {
+      training_table: trainingTable,
+      training_id: trainingId,
+      training_title: String(validated.training.title),
+      amount_mode: amountMode,
+      amount_myr: amount,
+      currency: localityMode === 'international' ? 'usd' : 'myr',
+      duration_days: Number.isFinite(durationDays as number) ? (durationDays as number) : null,
+      customer_name: customerName || null,
+      company_name: companyName || null,
+      customer_email: customerEmail || null,
+      notes: notes || null,
+      status,
+      locality_mode: localityMode,
+      payment_link_url: hosted || existing.payment_link_url.includes('buy.stripe.com')
+        ? sitePaymentLinkUrl(id, request)
+        : existing.payment_link_url,
+      stripe_product_id: hosted ? null : existing.stripe_product_id,
+      stripe_price_id: hosted ? null : existing.stripe_price_id,
+      stripe_payment_link_id: hosted ? null : existing.stripe_payment_link_id,
+    });
 
     return NextResponse.json({ data });
   } catch (error) {
     serverLogger.error('Payment links PATCH error:', error);
-    return NextResponse.json({ error: 'Failed to update payment link status' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update payment link' }, { status: 500 });
   }
 }

@@ -46,18 +46,27 @@ export async function createEnquiry(enquiry: EnquiryPayload) {
   return result.data;
 }
 
+export function readReferralCodeFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const fromQuery = new URLSearchParams(window.location.search).get('ref')?.trim();
+  return fromQuery ? fromQuery.toUpperCase() : null;
+}
+
+export function persistReferralCode(code: string) {
+  try {
+    sessionStorage.setItem('kmtcs_referral_code', code.toUpperCase());
+  } catch {
+    // ignore storage failures
+  }
+}
+
 export function readReferralCodeFromLocation(): string | null {
   if (typeof window === 'undefined') return null;
 
-  const params = new URLSearchParams(window.location.search);
-  const fromQuery = params.get('ref')?.trim();
+  const fromQuery = readReferralCodeFromUrl();
   if (fromQuery) {
-    try {
-      sessionStorage.setItem('kmtcs_referral_code', fromQuery.toUpperCase());
-    } catch {
-      // ignore storage failures
-    }
-    return fromQuery.toUpperCase();
+    persistReferralCode(fromQuery);
+    return fromQuery;
   }
 
   try {

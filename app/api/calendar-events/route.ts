@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
       start: fetchAll ? null : `${startDate}T00:00:00.000Z`,
       end: fetchAll ? null : `${endDate}T23:59:59.999Z`,
       status: 'true',
+      publicLocalOnly: true,
     });
     const attachmentMap = await getEventBrochureAttachments(eventsRaw.map((event) => event.id));
     const eventsWithAttachments = eventsRaw.map((event) => {

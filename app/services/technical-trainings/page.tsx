@@ -34,7 +34,7 @@ function mapTechnicalTraining(row: Record<string, unknown>) {
 }
 
 export default async function TechnicalTrainingsPage() {
-  const { data } = await listCatalogRecords('technical_trainings', 'true', null);
+  const { data } = await listCatalogRecords('technical_trainings', 'true', null, { locality: 'local' });
   const trainings = (data ?? []).map(mapTechnicalTraining);
 
   const jsonLd = {

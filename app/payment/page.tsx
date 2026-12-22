@@ -1,4 +1,8 @@
 import { Suspense } from 'react';
+import {
+  redirectReferralLocalityIfNeeded,
+  type PageSearchParams,
+} from '@/app/lib/referralLocalityRedirect';
 import PaymentClient from './PaymentClient';
 
 export const metadata = {
@@ -6,7 +10,17 @@ export const metadata = {
   description: 'Pay for KMTCS training, request a proforma invoice, or ask for a custom quote.',
 };
 
-export default function PaymentPage() {
+export default async function PaymentPage({
+  searchParams,
+}: {
+  searchParams: Promise<PageSearchParams>;
+}) {
+  await redirectReferralLocalityIfNeeded({
+    pathname: '/payment',
+    searchParams: await searchParams,
+    skipIfPaymentLink: true,
+  });
+
   return (
     <Suspense
       fallback={

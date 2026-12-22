@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import { getCatalogRecordById } from '@/app/lib/db/catalogRepository';
 import { notFound } from 'next/navigation';
+import {
+  redirectReferralLocalityIfNeeded,
+  type PageSearchParams,
+} from '@/app/lib/referralLocalityRedirect';
 import TechnicalTrainingClient from './TechnicalTrainingClient';
 
 const SITE_URL = 'https://www.kmtcs.com.my';
@@ -18,6 +22,8 @@ interface TrainingCourse {
   certification: string;
   hrdcorp_approval_no: string;
   status: boolean;
+  enable_local?: boolean;
+  enable_international?: boolean;
 }
 
 async function getCourse(id: string): Promise<TrainingCourse | null> {
@@ -35,7 +41,10 @@ async function getCourse(id: string): Promise<TrainingCourse | null> {
   };
 }
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<PageSearchParams>;
+};
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
@@ -49,6 +58,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: course.title,
     description: course.description,
+    robots: course.enable_local === false ? { index: false, follow: false } : undefined,
     alternates: { canonical },
     openGraph: {
       title: course.title,
@@ -61,8 +71,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function TechnicalTrainingPage({ params }: PageProps) {
+export default async function TechnicalTrainingPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  await redirectReferralLocalityIfNeeded({
+    pathname: `/services/technical-trainings/${id}`,
+    searchParams: await searchParams,
+  });
   const course = await getCourse(id);
 
   if (!course) {

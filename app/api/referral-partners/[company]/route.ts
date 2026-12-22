@@ -59,6 +59,8 @@ export async function GET(
         trainingTable === 'technical_trainings'
           ? `/services/technical-trainings/${row.id}`
           : `/services/non-technical-trainings/${row.id}`,
+      enable_local: row.enable_local !== false,
+      enable_international: row.enable_international !== false,
     });
 
     const trainings = [

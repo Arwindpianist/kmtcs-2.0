@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   createEnquiry,
+  persistReferralCode,
   readLocalityModeFromLocation,
-  readReferralCodeFromLocation,
+  readReferralCodeFromUrl,
 } from '@/app/services/enquiryService';
 import { logger } from '@/app/lib/logger';
 import { buildPaymentPath, formatMoney } from '@/app/lib/trainingPresentation';
@@ -29,6 +30,8 @@ interface TrainingCourse {
   certification: string;
   hrdcorp_approval_no: string;
   status: boolean;
+  enable_local?: boolean;
+  enable_international?: boolean;
 }
 
 type PaymentContextState = {
@@ -63,17 +66,27 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
 
   const isLocal = localityMode === 'local';
   const isIntl = localityMode === 'international';
-  const showHrdcorp = isLocal && Boolean(course.hrdcorp_approval_no?.trim());
+  const localEnabled = course.enable_local !== false;
+  const internationalEnabled = course.enable_international !== false;
+  const showHrdcorp = isLocal && localEnabled && Boolean(course.hrdcorp_approval_no?.trim());
   const durationLabel = isLocal
     ? '3 days'
     : `${paymentContext?.durationDays ?? 5} day${(paymentContext?.durationDays ?? 5) === 1 ? '' : 's'}`;
 
   useEffect(() => {
-    setReferralCode(readReferralCodeFromLocation());
+    const urlReferralCode = readReferralCodeFromUrl();
+    if (urlReferralCode) persistReferralCode(urlReferralCode);
+    setReferralCode(urlReferralCode);
     setLocalityMode(readLocalityModeFromLocation());
   }, []);
 
   useEffect(() => {
+    if (isIntl && !internationalEnabled) {
+      setPaymentContext(null);
+      setIntlLinkError('This international training link is unavailable.');
+      setLoadingPaymentContext(false);
+      return;
+    }
     if (!isIntl || !referralCode) {
       setPaymentContext(null);
       setIntlLinkError(
@@ -123,10 +136,11 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
     return () => {
       cancelled = true;
     };
-  }, [isIntl, referralCode, course.id]);
+  }, [isIntl, referralCode, course.id, internationalEnabled]);
 
   const paymentHref =
     referralCode &&
+    ((isLocal && localEnabled) || (isIntl && internationalEnabled)) &&
     buildPaymentPath({
       trainingTable: TRAINING_TABLE,
       trainingId: course.id,
@@ -184,6 +198,12 @@ export default function NonTechnicalTrainingClient({ course }: { course: Trainin
 
   const enquiryForm = (
     <div className="space-y-5">
+      {isLocal && !localEnabled && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Local enrolment is unavailable for this course.
+        </div>
+      )}
+
       {isIntl && (
         <div className="space-y-3">
           {loadingPaymentContext && (

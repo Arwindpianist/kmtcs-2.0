@@ -134,6 +134,11 @@ section {
   }
 }
 
+section[aria-label^='Notifications'] {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 /* Custom Scrollbar Styles */
 /* Webkit browsers (Chrome, Safari, Edge) */
 ::-webkit-scrollbar {

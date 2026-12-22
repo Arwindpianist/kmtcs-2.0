@@ -13,7 +13,6 @@ import {
   formatMoney,
   type LocalityMode,
 } from '@/app/lib/trainingPresentation';
-import type { IntlCurrency } from '@/app/lib/db/referralRepository';
 
 export interface PartnerTraining {
   id: string;
@@ -26,6 +25,8 @@ export interface PartnerTraining {
   training_table: string;
   training_label: string;
   path: string;
+  enable_local?: boolean;
+  enable_international?: boolean;
 }
 
 interface PartnerInfo {
@@ -37,7 +38,7 @@ interface PartnerInfo {
   enable_international_links: boolean;
   intl_duration_days: number;
   intl_price: number | null;
-  intl_currency: IntlCurrency;
+  intl_currency: 'usd' | 'myr';
 }
 
 function buildTrackedUrl(path: string, referralCode: string, extraParams?: Record<string, string>) {
@@ -76,7 +77,13 @@ export default function ReferralPartnerClient({
 
   const linkRows = useMemo(() => {
     return trainings.flatMap((training) =>
-      modes.map((mode) => {
+      modes
+        .filter((mode) =>
+          mode === 'international'
+            ? training.enable_international !== false
+            : training.enable_local !== false
+        )
+        .map((mode) => {
         const trainingPath =
           mode === 'international'
             ? buildTrackedUrl(training.path, partner.referral_code, { mode: 'intl' })
@@ -94,7 +101,7 @@ export default function ReferralPartnerClient({
         const priceLabel =
           mode === 'international'
             ? partner.intl_price != null
-              ? formatMoney(partner.intl_price, partner.intl_currency)
+              ? formatMoney(partner.intl_price, 'usd')
               : 'Price not set'
             : 'Quote only';
 
@@ -164,7 +171,7 @@ Partner context:
 - Enabled modes: ${modeLine}
 ${
   partner.enable_international_links && partner.intl_price != null
-    ? `- International offer: ${formatMoney(partner.intl_price, partner.intl_currency)} / ${partner.intl_duration_days} days`
+    ? `- International offer: ${formatMoney(partner.intl_price, 'usd')} / ${partner.intl_duration_days} days`
     : ''
 }
 
@@ -228,7 +235,7 @@ When finished, reply with:
                 Modes:{' '}
                 {modes.map((m) => (m === 'international' ? 'International' : 'Local')).join(' · ')}
                 {partner.enable_international_links && partner.intl_price != null
-                  ? ` · Intl ${formatMoney(partner.intl_price, partner.intl_currency)} / ${partner.intl_duration_days} days`
+                  ? ` · Intl ${formatMoney(partner.intl_price, 'usd')} / ${partner.intl_duration_days} days`
                   : null}
               </p>
             </div>

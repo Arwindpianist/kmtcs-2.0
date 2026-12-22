@@ -65,9 +65,8 @@ export function generateReferralCode(companyName: string): string {
   return `${base || 'REF'}${suffix}`.slice(0, 12);
 }
 
-export function normalizeIntlCurrency(value: unknown): IntlCurrency {
-  const raw = String(value || 'usd').trim().toLowerCase();
-  return raw === 'myr' ? 'myr' : 'usd';
+export function normalizeIntlCurrency(_value?: unknown): IntlCurrency {
+  return 'usd';
 }
 
 export async function ensureReferralSchema() {
@@ -106,6 +105,11 @@ export async function ensureReferralSchema() {
   await runNeonQuery(`
     CREATE INDEX IF NOT EXISTS idx_referral_partners_code
       ON referral_partners (referral_code)
+  `);
+  await runNeonQuery(`
+    UPDATE referral_partners
+    SET intl_currency = 'usd'
+    WHERE intl_currency IS DISTINCT FROM 'usd'
   `);
 
   referralSchemaReady = true;

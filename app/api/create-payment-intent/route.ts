@@ -1,104 +1,89 @@
 import { NextResponse } from 'next/server';
-import Stripe from 'stripe';
-import { getReferralPartnerByCode } from '@/app/lib/db/referralRepository';
-import { runNeonQuery } from '@/app/lib/db/neon';
-import { resolveLocalityMode } from '@/app/lib/trainingPresentation';
+import {
+  assertQuoteMatchesCheckout,
+  assertQuoteReadyForOrder,
+  attachProcessorOrder,
+  isQuoteExpired,
+} from '@/app/lib/payments/quotes';
+import { getStripeClient } from '@/app/lib/payments/stripeClient';
+import { isUuid } from '@/app/lib/payments/money';
 import { serverLogger } from '@/app/lib/logger';
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-02-24.acacia',
-});
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const trainingTable = String(body.training_table || '').trim();
-    const trainingId = String(body.training_id || '').trim();
-    const referralCode =
-      typeof body.referral_code === 'string' && body.referral_code.trim()
-        ? body.referral_code.trim().toUpperCase()
-        : null;
-    const mode = resolveLocalityMode(body.mode);
-    const paxRaw = Number.parseInt(String(body.pax ?? '1'), 10);
-    const pax = Number.isFinite(paxRaw) && paxRaw > 0 ? Math.min(paxRaw, 250) : 1;
-    const customerEmail =
-      typeof body.customer_email === 'string' ? body.customer_email.trim().toLowerCase() : '';
-    const customerName = typeof body.customer_name === 'string' ? body.customer_name.trim() : '';
-
-    if (!trainingTable || !trainingId) {
-      return NextResponse.json({ error: 'training_table and training_id are required' }, { status: 400 });
+    const quoteId = String(body.quote_id || '').trim();
+    if (!isUuid(quoteId)) {
+      return NextResponse.json({ error: 'A valid quote_id is required' }, { status: 400 });
     }
 
-    if (mode !== 'international') {
+    const quote = await assertQuoteReadyForOrder(quoteId, { allowExpiredIfStarted: true });
+    await assertQuoteMatchesCheckout(quote, body);
+    const stripe = getStripeClient();
+    const customerEmail =
+      typeof body.customer_email === 'string' ? body.customer_email.trim().toLowerCase() : quote.customer_email || '';
+    const customerName =
+      typeof body.customer_name === 'string' ? body.customer_name.trim() : quote.customer_name || '';
+
+    if (quote.stripe_payment_intent_id) {
+      const existing = await stripe.paymentIntents.retrieve(quote.stripe_payment_intent_id);
+      if (existing.status !== 'canceled' && existing.client_secret) {
+        return NextResponse.json({
+          clientSecret: existing.client_secret,
+          paymentIntentId: existing.id,
+          amount: quote.charge_amount,
+          currency: 'myr',
+          chargeAmountSen: quote.charge_amount_sen,
+          quoteId: quote.id,
+        });
+      }
+    }
+
+    if (isQuoteExpired(quote)) {
       return NextResponse.json(
-        { error: 'Pay Now is only available for international referral pricing' },
+        { error: 'This payment quote has expired. Request a new quote.' },
         { status: 400 }
       );
     }
 
-    if (!referralCode) {
-      return NextResponse.json({ error: 'Referral code is required for international payment' }, { status: 400 });
-    }
-
-    const partner = await getReferralPartnerByCode(referralCode);
-    if (!partner || partner.status !== 'approved' || !partner.enable_international_links) {
-      return NextResponse.json({ error: 'International referral partner not available' }, { status: 400 });
-    }
-
-    if (partner.intl_price == null || !Number.isFinite(Number(partner.intl_price)) || Number(partner.intl_price) <= 0) {
-      return NextResponse.json({ error: 'Partner price is not configured' }, { status: 400 });
-    }
-
-    const table =
-      trainingTable === 'non_technical_trainings' ? 'non_technical_trainings' : 'technical_trainings';
-    const trainingResult = await runNeonQuery<{ id: string; title: string }>(
-      `SELECT id, title FROM ${table} WHERE id = $1 LIMIT 1`,
-      [trainingId]
-    );
-    const training = trainingResult.rows[0];
-    if (!training) {
-      return NextResponse.json({ error: 'Training not found' }, { status: 404 });
-    }
-
-    const unitAmount = Number(partner.intl_price);
-    const totalAmount = unitAmount * pax;
-    const currency = partner.intl_currency;
-
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(totalAmount * 100),
-      currency,
+      amount: quote.charge_amount_sen,
+      currency: 'myr',
       automatic_payment_methods: { enabled: true },
       receipt_email: customerEmail || undefined,
       metadata: {
-        training_table: table,
-        training_id: trainingId,
-        title: training.title,
-        referral_code: referralCode,
-        referral_partner_id: partner.id,
-        locality_mode: 'international',
-        currency,
-        pax: String(pax),
-        unit_amount: String(unitAmount),
+        quote_id: quote.id,
+        training_table: quote.training_table || '',
+        training_id: quote.training_id || '',
+        consulting_service_id: quote.consulting_service_id || '',
+        payment_link_id: quote.payment_link_id || '',
+        title: quote.title || 'Payment',
+        referral_code: quote.referral_code || '',
+        referral_partner_id: quote.referral_partner_id || '',
+        locality_mode: quote.locality_mode || '',
+        currency: 'myr',
+        pax: String(quote.pax),
+        display_currency: quote.display_currency,
+        display_amount: String(quote.display_amount),
+        charge_amount_sen: String(quote.charge_amount_sen),
         customer_name: customerName,
         customer_email: customerEmail,
-        duration_days: String(partner.intl_duration_days),
-        // NOTE: Stripe webhook (payment_intent.succeeded) can be wired later via STRIPE_WEBHOOK_SECRET
       },
     });
+
+    await attachProcessorOrder(quote.id, { stripePaymentIntentId: paymentIntent.id });
 
     return NextResponse.json({
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
-      amount: totalAmount,
-      currency,
-      pax,
-      unitAmount,
-      title: training.title,
-      durationDays: partner.intl_duration_days,
+      amount: quote.charge_amount,
+      currency: 'myr',
+      chargeAmountSen: quote.charge_amount_sen,
+      quoteId: quote.id,
     });
   } catch (err: unknown) {
     serverLogger.error('Create payment intent error:', err);
     const message = err instanceof Error ? err.message : 'Failed to create payment intent';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }
