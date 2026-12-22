@@ -23,6 +23,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/app/components/ui/select';
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+} from '@/app/components/ui/input-otp';
+import { REGEXP_ONLY_DIGITS } from 'input-otp';
 
 type TotpStatus = {
   enabled: boolean;
@@ -50,6 +57,47 @@ type PendingAction =
   | { type: 'revoke'; bot: BotRow }
   | { type: 'delete'; bot: BotRow }
   | { type: 'update'; bot: BotRow };
+
+function TotpCodeInput({
+  id,
+  value,
+  onChange,
+  disabled,
+  autoFocus,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  autoFocus?: boolean;
+}) {
+  return (
+    <InputOTP
+      id={id}
+      maxLength={6}
+      value={value}
+      onChange={onChange}
+      pattern={REGEXP_ONLY_DIGITS}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      disabled={disabled}
+      autoFocus={autoFocus}
+      aria-label="6-digit authenticator code"
+    >
+      <InputOTPGroup>
+        <InputOTPSlot index={0} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={1} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={2} className="h-11 w-11 text-base" />
+      </InputOTPGroup>
+      <InputOTPSeparator />
+      <InputOTPGroup>
+        <InputOTPSlot index={3} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={4} className="h-11 w-11 text-base" />
+        <InputOTPSlot index={5} className="h-11 w-11 text-base" />
+      </InputOTPGroup>
+    </InputOTP>
+  );
+}
 
 export default function BotsPage() {
   const router = useRouter();
@@ -145,6 +193,7 @@ export default function BotsPage() {
 
   async function confirmSetup(e: React.FormEvent) {
     e.preventDefault();
+    if (setupCode.length !== 6) return;
     setError(null);
     setBusy(true);
     try {
@@ -169,6 +218,7 @@ export default function BotsPage() {
 
   async function resetTotp(e: React.FormEvent) {
     e.preventDefault();
+    if (resetCode.length !== 6 && !resetRecovery.trim()) return;
     setError(null);
     setBusy(true);
     try {
@@ -197,6 +247,7 @@ export default function BotsPage() {
   async function runPendingAction(e: React.FormEvent) {
     e.preventDefault();
     if (!pendingAction) return;
+    if (totpCode.length !== 6) return;
     setError(null);
     setBusy(true);
     try {
@@ -313,16 +364,14 @@ export default function BotsPage() {
                 <img src={qrDataUrl} alt="TOTP QR code" className="h-44 w-44 rounded-lg border" />
               ) : null}
               <p className="break-all font-mono text-sm text-slate-700">{setupSecret}</p>
-              <input
-                className={adminFieldClass}
-                inputMode="numeric"
-                autoComplete="one-time-code"
+              <TotpCodeInput
+                id="totp-setup-code"
                 value={setupCode}
-                onChange={(e) => setSetupCode(e.target.value)}
-                placeholder="6-digit code"
-                required
+                onChange={setSetupCode}
+                disabled={busy}
+                autoFocus
               />
-              <AdminPrimaryButton type="submit" disabled={busy}>
+              <AdminPrimaryButton type="submit" disabled={busy || setupCode.length !== 6}>
                 Confirm and enable
               </AdminPrimaryButton>
             </form>
@@ -511,11 +560,11 @@ export default function BotsPage() {
         <div className="mt-8">
           <AdminPanel title="Reset TOTP">
             <form className="space-y-3" onSubmit={resetTotp}>
-              <input
-                className={adminFieldClass}
+              <TotpCodeInput
+                id="totp-reset-code"
                 value={resetCode}
-                onChange={(e) => setResetCode(e.target.value)}
-                placeholder="Current authenticator code"
+                onChange={setResetCode}
+                disabled={busy}
               />
               <input
                 className={adminFieldClass}
@@ -523,7 +572,10 @@ export default function BotsPage() {
                 onChange={(e) => setResetRecovery(e.target.value)}
                 placeholder="Or a recovery code"
               />
-              <AdminSecondaryButton type="submit" disabled={busy}>
+              <AdminSecondaryButton
+                type="submit"
+                disabled={busy || (resetCode.length !== 6 && !resetRecovery.trim())}
+              >
                 Reset TOTP
               </AdminSecondaryButton>
             </form>
@@ -541,15 +593,15 @@ export default function BotsPage() {
             <p className="mt-1 text-sm text-slate-600">
               Enter a fresh 6-digit code. Recovery codes cannot be used for this action.
             </p>
-            <input
-              className={`${adminFieldClass} mt-4`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={totpCode}
-              onChange={(e) => setTotpCode(e.target.value)}
-              placeholder="6-digit code"
-              required
-            />
+            <div className="mt-4">
+              <TotpCodeInput
+                id="totp-confirm-code"
+                value={totpCode}
+                onChange={setTotpCode}
+                disabled={busy}
+                autoFocus
+              />
+            </div>
             <div className="mt-4 flex justify-end gap-2">
               <AdminSecondaryButton
                 type="button"
@@ -560,7 +612,7 @@ export default function BotsPage() {
               >
                 Cancel
               </AdminSecondaryButton>
-              <AdminPrimaryButton type="submit" disabled={busy}>
+              <AdminPrimaryButton type="submit" disabled={busy || totpCode.length !== 6}>
                 {busy ? 'Verifying…' : 'Confirm'}
               </AdminPrimaryButton>
             </div>

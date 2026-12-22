@@ -134,6 +134,10 @@ module.exports = {
           '0%, 100%': { transform: 'translateX(0)' },
           '50%': { transform: 'translateX(5px)' },
         },
+        'caret-blink': {
+          '0%,70%,100%': { opacity: '1' },
+          '20%,50%': { opacity: '0' },
+        },
       },
       animation: {
         wiggle: 'wiggle 1s ease-in-out infinite',
@@ -144,6 +148,7 @@ module.exports = {
         'flow': 'flow 8s ease-in-out infinite',
         'wave': 'wave 6s ease-in-out infinite',
         'sway': 'sway 7s ease-in-out infinite',
+        'caret-blink': 'caret-blink 1.25s ease-out infinite',
       }
     },
   },
