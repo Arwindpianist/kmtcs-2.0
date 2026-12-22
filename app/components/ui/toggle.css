@@ -1,0 +1,241 @@
+/* daisyUI-style toggle, scoped so it does not override the site --border token. */
+input.toggle[type='checkbox'],
+label.toggle {
+  --toggle-border-width: 1px;
+  --radius-selector: 1rem;
+  --size-selector: 0.25rem;
+  --depth: 1;
+  --color-base-content: hsl(var(--foreground));
+  --color-base-100: #fff;
+  --color-primary: hsl(var(--primary));
+  --color-secondary: hsl(var(--secondary-foreground));
+  --color-accent: #2563eb;
+  --color-neutral: hsl(var(--foreground));
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-info: #0284c7;
+  --color-error: hsl(var(--destructive));
+  --input-color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+  --toggle-p: calc(var(--size) * 0.125);
+  --size: calc(var(--size-selector) * 6);
+  --radius-selector-max: calc(var(--radius-selector) * 3);
+
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  place-content: center;
+  vertical-align: middle;
+  user-select: none;
+  grid-template-columns: 0fr 1fr 1fr;
+  border: var(--toggle-border-width) solid currentColor;
+  color: var(--input-color);
+  background-color: transparent;
+  background-image: none;
+  background-size: auto;
+  border-radius: calc(
+    var(--radius-selector) + min(var(--toggle-p), var(--radius-selector-max)) +
+      min(var(--toggle-border-width), var(--radius-selector-max))
+  );
+  padding: var(--toggle-p);
+  box-shadow: 0 1px color-mix(in oklab, currentColor calc(var(--depth) * 10%), transparent) inset;
+  width: calc((var(--size) * 2) - (var(--toggle-border-width) + var(--toggle-p)) * 2);
+  height: var(--size);
+  margin: 0;
+  print-color-adjust: exact;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  input.toggle[type='checkbox'],
+  label.toggle {
+    transition:
+      color 0.3s,
+      grid-template-columns 0.2s;
+  }
+}
+
+input.toggle[type='checkbox']::before,
+label.toggle::before {
+  content: '';
+  position: relative;
+  inset-inline-start: 0;
+  grid-column-start: 2;
+  grid-row-start: 1;
+  aspect-ratio: 1 / 1;
+  height: 100%;
+  width: 100%;
+  border-radius: var(--radius-selector);
+  background-color: currentColor;
+  box-shadow:
+    0 -1px oklch(0% 0 0 / calc(var(--depth) * 0.1)) inset,
+    0 8px 0 -4px oklch(100% 0 0 / calc(var(--depth) * 0.1)) inset,
+    0 1px color-mix(in oklab, currentColor calc(var(--depth) * 10%), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  input.toggle[type='checkbox']::before,
+  label.toggle::before {
+    transition:
+      background-color 0.1s,
+      translate 0.2s,
+      inset-inline-start 0.2s;
+  }
+}
+
+input.toggle[type='checkbox']:focus-visible,
+label.toggle:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+input.toggle[type='checkbox']:checked,
+input.toggle[type='checkbox'][aria-checked='true'],
+label.toggle:has(> input:checked) {
+  grid-template-columns: 1fr 1fr 0fr;
+  background-color: var(--color-base-100);
+  background-image: none;
+  --input-color: var(--color-base-content);
+}
+
+input.toggle[type='checkbox']:indeterminate {
+  grid-template-columns: 0.5fr 1fr 0.5fr;
+}
+
+input.toggle[type='checkbox']:disabled,
+label.toggle:has(> input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+
+input.toggle[type='checkbox']:disabled::before,
+label.toggle:has(> input:disabled)::before {
+  background-color: transparent;
+  border: var(--toggle-border-width) solid currentColor;
+}
+
+label.toggle {
+  color: var(--color-base-content);
+}
+
+label.toggle > * {
+  z-index: 1;
+  grid-column: span 1 / span 1;
+  grid-column-start: 2;
+  grid-row-start: 1;
+  height: 100%;
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  padding: 0.125rem;
+  border: none;
+}
+
+label.toggle > *:focus {
+  outline: none;
+}
+
+label.toggle > input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+label.toggle > :nth-child(2) {
+  color: var(--color-base-100);
+  rotate: 0deg;
+}
+
+label.toggle > :nth-child(3) {
+  color: var(--color-base-100);
+  opacity: 0;
+  rotate: -15deg;
+}
+
+label.toggle:has(:checked) > :nth-child(2) {
+  opacity: 0;
+  rotate: 15deg;
+}
+
+label.toggle:has(:checked) > :nth-child(3) {
+  opacity: 1;
+  rotate: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  label.toggle > * {
+    transition:
+      opacity 0.2s,
+      rotate 0.4s;
+  }
+}
+
+input.toggle-primary[type='checkbox']:checked,
+label.toggle-primary:has(> input:checked) {
+  --input-color: var(--color-primary);
+}
+
+input.toggle-secondary[type='checkbox']:checked,
+label.toggle-secondary:has(> input:checked) {
+  --input-color: var(--color-secondary);
+}
+
+input.toggle-accent[type='checkbox']:checked,
+label.toggle-accent:has(> input:checked) {
+  --input-color: var(--color-accent);
+}
+
+input.toggle-neutral[type='checkbox']:checked,
+label.toggle-neutral:has(> input:checked) {
+  --input-color: var(--color-neutral);
+}
+
+input.toggle-success[type='checkbox']:checked,
+label.toggle-success:has(> input:checked) {
+  --input-color: var(--color-success);
+}
+
+input.toggle-warning[type='checkbox']:checked,
+label.toggle-warning:has(> input:checked) {
+  --input-color: var(--color-warning);
+}
+
+input.toggle-info[type='checkbox']:checked,
+label.toggle-info:has(> input:checked) {
+  --input-color: var(--color-info);
+}
+
+input.toggle-error[type='checkbox']:checked,
+label.toggle-error:has(> input:checked) {
+  --input-color: var(--color-error);
+}
+
+input.toggle-xs[type='checkbox'],
+label.toggle-xs {
+  --size: calc(var(--size-selector) * 4);
+}
+
+input.toggle-sm[type='checkbox'],
+label.toggle-sm {
+  --size: calc(var(--size-selector) * 5);
+}
+
+input.toggle-md[type='checkbox'],
+label.toggle-md {
+  --size: calc(var(--size-selector) * 6);
+}
+
+input.toggle-lg[type='checkbox'],
+label.toggle-lg {
+  --size: calc(var(--size-selector) * 7);
+}
+
+input.toggle-xl[type='checkbox'],
+label.toggle-xl {
+  --size: calc(var(--size-selector) * 8);
+}
