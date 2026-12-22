@@ -34,8 +34,12 @@ export class AdminAuthService {
       const userId = session.user.id;
       const now = Date.now();
 
-      // Check cache first
-      if (adminStatusCache[userId] && (now - adminStatusCache[userId].timestamp) < CACHE_DURATION) {
+      // Check cache first. Bot sessions are revalidated on every check so rotate/revoke take effect immediately.
+      if (
+        !session.user.isBot &&
+        adminStatusCache[userId] &&
+        (now - adminStatusCache[userId].timestamp) < CACHE_DURATION
+      ) {
         console.log('AdminAuthService.isAdmin(): Using cached result');
         return adminStatusCache[userId].isAdmin;
       }
@@ -53,6 +57,9 @@ export class AdminAuthService {
 
       if (!response.ok) {
         console.log('AdminAuthService.isAdmin(): API call failed:', response.status);
+        if (session.user.isBot) {
+          return false;
+        }
         // Fallback: if API fails, check if user exists in auth and has admin-like email
         console.log('AdminAuthService.isAdmin(): Trying fallback check');
         const userEmail = session.user?.email;
@@ -67,10 +74,11 @@ export class AdminAuthService {
       const result = await response.json();
       console.log('AdminAuthService.isAdmin(): API result:', result);
       
-      const isAdmin = result.isAdmin || false;
+      const isAdmin = Boolean(result.isAdmin);
       
-      // Cache the result
-      adminStatusCache[userId] = { isAdmin, timestamp: now };
+      if (!session.user.isBot) {
+        adminStatusCache[userId] = { isAdmin, timestamp: now };
+      }
       
       return isAdmin;
     } catch (error) {
@@ -78,6 +86,9 @@ export class AdminAuthService {
       // Fallback: if all else fails, check if user has admin-like email
       try {
         const session = await getSession();
+        if (session?.user?.isBot) {
+          return false;
+        }
         if (session?.user?.email) {
           const userEmail = session.user.email;
           if (userEmail.includes('admin') || userEmail.includes('kmtcs')) {

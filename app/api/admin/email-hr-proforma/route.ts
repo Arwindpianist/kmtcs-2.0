@@ -11,10 +11,13 @@ import { runNeonQuery } from '@/app/lib/db/neon';
 import { ensureContactSubmissionSchema } from '@/app/lib/db/contactRepository';
 import { createProformaInvoice } from '@/app/lib/db/proformaRepository';
 import { getReferralPartnerByCode } from '@/app/lib/db/referralRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const contactSubmissionId = String(body.contact_submission_id || '').trim();
     const proformaId = String(body.proforma_id || '').trim();

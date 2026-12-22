@@ -8,6 +8,7 @@ import {
   updateReferralPartner,
   type ReferralPartnerStatus,
 } from '@/app/lib/db/referralRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 const VALID_STATUSES = new Set<ReferralPartnerStatus>([
@@ -33,6 +34,8 @@ function parseOptionalPrice(value: unknown): number | null | undefined {
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureReferralSchema();
     const { searchParams } = new URL(request.url);
     const [data, counts] = await Promise.all([
@@ -53,6 +56,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureReferralSchema();
     const body = await request.json();
 
@@ -103,6 +108,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureReferralSchema();
     const body = await request.json();
     const id = String(body.id || '').trim();

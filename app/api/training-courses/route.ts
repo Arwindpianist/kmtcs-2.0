@@ -6,6 +6,7 @@ import {
   updateCatalogRecord,
   type CatalogTable,
 } from '@/app/lib/db/catalogRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 
 function toCatalogTable(serviceType: string): CatalogTable | null {
   if (serviceType === 'technical_training') return 'technical_trainings';
@@ -15,6 +16,8 @@ function toCatalogTable(serviceType: string): CatalogTable | null {
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const { searchParams } = new URL(request.url);
     const serviceType = searchParams.get('service_type');
     const status = searchParams.get('status');
@@ -51,6 +54,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     
     // Validate required fields
@@ -102,6 +107,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     
     if (!body.id || !body.service_type) {
@@ -150,6 +157,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     const serviceType = searchParams.get('service_type');

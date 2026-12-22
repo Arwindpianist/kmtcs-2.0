@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { list, del } from '@vercel/blob';
 import { runNeonQuery } from '@/app/lib/db/neon';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
@@ -94,8 +95,10 @@ async function loadState() {
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const state = await loadState();
     return NextResponse.json({ data: state });
   } catch (error) {
@@ -106,6 +109,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const action = String(body.action || '').trim();
 

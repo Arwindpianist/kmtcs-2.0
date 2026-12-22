@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/lib/auth/options';
+import { NextRequest, NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { runNeonQuery } from '@/app/lib/db/neon';
 import { serverLogger } from '@/app/lib/logger';
 
@@ -13,12 +12,10 @@ async function safeCount(query: string) {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user || session.user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const denied = await denyUnlessAdmin(request, { adminRoleOnly: true });
+    if (denied) return denied;
 
     const [
       technicalTrainings,

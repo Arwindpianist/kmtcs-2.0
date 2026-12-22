@@ -8,10 +8,13 @@ import {
   listCalendarEvents,
   updateCalendarEvent,
 } from '@/app/lib/db/calendarRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -41,6 +44,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const body = await request.json();
 
@@ -61,6 +66,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const body = await request.json();
     const { id, ...payload } = body;
@@ -83,6 +90,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

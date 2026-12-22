@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runNeonQuery } from '@/app/lib/db/neon';
 import { uploadPublicFile } from '@/app/lib/storage/object-storage';
-// import mammoth from 'mammoth'; // Temporarily disabled
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 
 type DocumentUploadRow = Record<string, unknown>;
 let documentUploadsTableReady = false;
@@ -73,6 +73,8 @@ async function updateDocumentUploadRecord(id: string, payload: Record<string, un
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     console.log('Upload document API called');
     
     const formData = await request.formData();

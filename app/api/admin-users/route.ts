@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/lib/auth/options';
+import { requireHumanAdmin } from '@/app/lib/auth/adminActor';
 import { runNeonQuery } from '@/app/lib/db/neon';
 import { hashPassword } from '@/app/lib/auth/password';
 
@@ -22,20 +21,11 @@ async function ensureAuthSchema() {
   authSchemaReady = true;
 }
 
-async function assertAdmin() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user || session.user.role !== 'admin') {
-    return null;
-  }
-  return session;
-}
-
-export async function GET() {
+export async function GET(request: NextRequest) {
   await ensureAuthSchema();
-  const session = await assertAdmin();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireHumanAdmin(request);
+  if ('error' in auth) return auth.error;
+  const session = { user: auth.actor };
 
   const result = await runNeonQuery<UserRow>(
     'SELECT id, email, role, full_name, created_at, last_sign_in FROM users ORDER BY created_at DESC'
@@ -45,10 +35,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   await ensureAuthSchema();
-  const session = await assertAdmin();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireHumanAdmin(request);
+  if ('error' in auth) return auth.error;
 
   const body = await request.json();
   const email = String(body.email || '').trim().toLowerCase();
@@ -78,10 +66,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   await ensureAuthSchema();
-  const session = await assertAdmin();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireHumanAdmin(request);
+  if ('error' in auth) return auth.error;
 
   const body = await request.json();
   const id = String(body.id || '').trim();
@@ -124,10 +110,9 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   await ensureAuthSchema();
-  const session = await assertAdmin();
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const auth = await requireHumanAdmin(request);
+  if ('error' in auth) return auth.error;
+  const session = { user: auth.actor };
 
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id');

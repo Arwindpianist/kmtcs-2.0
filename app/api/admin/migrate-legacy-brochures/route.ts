@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
 import { runNeonQuery } from '@/app/lib/db/neon';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
@@ -85,8 +86,10 @@ async function migrateTable(table: TrainingTable) {
   };
 }
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const [technical, nonTechnical] = await Promise.all([
       migrateTable('technical_trainings'),
       migrateTable('non_technical_trainings'),

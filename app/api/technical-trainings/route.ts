@@ -13,6 +13,7 @@ import {
 } from '@/app/lib/db/calendarRepository';
 import { serverLogger } from '@/app/lib/logger';
 import { revalidatePublicCatalog } from '@/app/lib/revalidatePublicCatalog';
+import { denyUnlessAdmin, isPublicCatalogGet } from '@/app/lib/auth/adminActor';
 
 type TrainingRecord = {
   id?: string;
@@ -47,6 +48,10 @@ async function attachCalendarLinks(
 
 export async function GET(request: NextRequest) {
   try {
+    if (!isPublicCatalogGet(request)) {
+      const denied = await denyUnlessAdmin(request);
+      if (denied) return denied;
+    }
     await ensureCalendarSchema();
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
@@ -77,6 +82,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const body = await request.json();
     const { linked_event_ids, ...trainingPayload } = body;
@@ -118,6 +125,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const body = await request.json();
     const { id, linked_event_ids, ...updateData } = body;
@@ -160,6 +169,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

@@ -6,9 +6,14 @@ import {
   listCatalogRecords,
   updateCatalogRecord,
 } from '@/app/lib/db/catalogRepository';
+import { denyUnlessAdmin, isPublicCatalogGet } from '@/app/lib/auth/adminActor';
 
 export async function GET(request: NextRequest) {
   try {
+    if (!isPublicCatalogGet(request)) {
+      const denied = await denyUnlessAdmin(request);
+      if (denied) return denied;
+    }
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const id = searchParams.get('id');
@@ -38,6 +43,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const { data, error } = await createCatalogRecord('consulting_services', body);
 
@@ -61,6 +68,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const { id, ...updateData } = body;
     
@@ -93,6 +102,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     

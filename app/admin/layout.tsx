@@ -15,6 +15,7 @@ import {
   BriefcaseIcon,
   EnvelopeIcon,
   UsersIcon,
+  CpuChipIcon,
   CalendarDaysIcon,
   CreditCardIcon,
   DocumentTextIcon,
@@ -82,7 +83,10 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'System',
-    items: [{ href: '/admin/users', label: 'Users', icon: UsersIcon }],
+    items: [
+      { href: '/admin/users', label: 'Users', icon: UsersIcon },
+      { href: '/admin/bots', label: 'Bots', icon: CpuChipIcon },
+    ],
   },
 ];
 
@@ -113,6 +117,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState<{ email: string; name: string } | null>(null);
+  const [canManageSystem, setCanManageSystem] = useState(false);
   const brochureToastShownRef = useRef(false);
   const mobileTitle = useMemo(() => getActiveNavLabel(pathname), [pathname]);
 
@@ -135,6 +140,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           email: session.user.email || '',
           name: session.user.name || session.user.email || '',
         });
+        setCanManageSystem(!session.user.isBot && session.user.role === 'admin');
 
         try {
           const isAdmin = await Promise.race([
@@ -178,10 +184,27 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             // Keep session name if profile lookup fails
           }
 
+          if (
+            (pathname === '/admin/users' || pathname?.startsWith('/admin/users/') || pathname === '/admin/bots' || pathname?.startsWith('/admin/bots/')) &&
+            (session.user.isBot || session.user.role !== 'admin')
+          ) {
+            router.replace('/admin');
+            return;
+          }
+
           setIsAuthorized(true);
         } catch (adminCheckError) {
           logger.error('AdminLayout: Admin check failed:', adminCheckError);
-          // Allow access with an existing session so the shell does not flicker away
+          if (session.user.isBot) {
+            await AdminAuthService.signOut();
+            if (!cancelled) {
+              setIsAuthorized(false);
+              setCurrentAdmin(null);
+              router.push('/login');
+            }
+            return;
+          }
+          // Allow access with an existing human session so the shell does not flicker away
           if (!cancelled) setIsAuthorized(true);
         }
       } catch (error) {
@@ -201,7 +224,19 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [pathname, router]);
+
+  useEffect(() => {
+    if (!isAuthorized) return;
+    const restricted =
+      pathname === '/admin/users' ||
+      pathname?.startsWith('/admin/users/') ||
+      pathname === '/admin/bots' ||
+      pathname?.startsWith('/admin/bots/');
+    if (restricted && !canManageSystem) {
+      router.replace('/admin');
+    }
+  }, [canManageSystem, isAuthorized, pathname, router]);
 
   useEffect(() => {
     if (!isAuthorized || isLoading || brochureToastShownRef.current) return;
@@ -343,13 +378,21 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
         <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 lg:p-3">
           <div className="space-y-6 max-lg:space-y-1 lg:space-y-5">
-            {ADMIN_NAV_GROUPS.map((group) => (
+            {ADMIN_NAV_GROUPS.map((group) => {
+              const items = group.items.filter((item) => {
+                if (item.href === '/admin/users' || item.href === '/admin/bots') {
+                  return canManageSystem;
+                }
+                return true;
+              });
+              if (items.length === 0) return null;
+              return (
               <div key={group.label}>
                 <p className="mb-1.5 hidden px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 lg:mb-1 lg:block">
                   {group.label}
                 </p>
                 <ul className="space-y-0.5">
-                  {group.items.map((item) => {
+                  {items.map((item) => {
                     const active = isNavItemActive(pathname, item);
                     const Icon = item.icon;
                     return (
@@ -375,7 +418,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                   })}
                 </ul>
               </div>
-            ))}
+              );
+            })}
           </div>
         </nav>
 

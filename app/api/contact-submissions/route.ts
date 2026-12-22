@@ -8,6 +8,7 @@ import {
 } from '@/app/lib/db/contactRepository';
 import { getReferralPartnerByCode } from '@/app/lib/db/referralRepository';
 import { coerceLocalityModeForPartner, resolveLocalityMode } from '@/app/lib/trainingPresentation';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 type ContactSubmissionRecord = Record<string, unknown>;
@@ -41,8 +42,10 @@ function needsHrFields(submissionType: string, requireHr: unknown) {
   return submissionType === 'proforma_request' || submissionType === 'custom_training';
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureContactSubmissionSchema();
     const result = await runNeonQuery<ContactSubmissionRecord>(
       'SELECT * FROM contact_submissions ORDER BY created_at DESC'
@@ -157,6 +160,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureContactSubmissionSchema();
     const body = await request.json();
     const { id, ...updateData } = body;
@@ -189,6 +194,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureContactSubmissionSchema();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

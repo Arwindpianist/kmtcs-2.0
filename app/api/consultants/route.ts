@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runNeonQuery } from '@/app/lib/db/neon';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 
 type ConsultantRecord = Record<string, unknown>;
 
@@ -23,6 +24,8 @@ function sanitizeConsultantPayload(payload: ConsultantRecord) {
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const result = await runNeonQuery<ConsultantRecord>('SELECT * FROM consultants ORDER BY created_at DESC');
     return NextResponse.json({ data: result.rows || [] });
   } catch (error) {
@@ -36,6 +39,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const payload = sanitizeConsultantPayload(body);
     const entries = Object.entries(payload);
@@ -64,6 +69,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const { id, ...updateData } = body;
     
@@ -101,6 +108,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     

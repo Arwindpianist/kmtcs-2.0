@@ -5,10 +5,13 @@ import {
   listAttributedReferralLeads,
 } from '@/app/lib/db/contactRepository';
 import { ensureReferralSchema } from '@/app/lib/db/referralRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureContactSubmissionSchema();
     await ensureReferralSchema();
 

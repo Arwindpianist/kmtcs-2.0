@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadPublicFile } from '@/app/lib/storage/object-storage';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const formData = await request.formData();
     const file = formData.get('file') as File;
     

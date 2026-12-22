@@ -5,6 +5,7 @@ import {
   setTrainingCalendarLinks,
 } from '@/app/lib/db/calendarRepository';
 import type { TrainingTable } from '@/app/lib/db/calendarRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 function isTrainingTable(value: string): value is TrainingTable {
@@ -13,6 +14,8 @@ function isTrainingTable(value: string): value is TrainingTable {
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const { searchParams } = new URL(request.url);
     const trainingTable = searchParams.get('training_table');
@@ -39,6 +42,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const body = await request.json();
     const { training_table, training_id, event_ids } = body;
@@ -63,6 +68,8 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
     const body = await request.json();
     const { training_table, training_id } = body;

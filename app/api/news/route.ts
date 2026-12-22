@@ -7,6 +7,7 @@ import {
   listNews,
   updateNews,
 } from '@/app/lib/db/newsRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 export async function GET(request: NextRequest) {
@@ -18,6 +19,10 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search');
     const limit = searchParams.get('limit');
     const includeInactive = searchParams.get('includeInactive') === 'true';
+    if (includeInactive) {
+      const denied = await denyUnlessAdmin(request);
+      if (denied) return denied;
+    }
 
     if (id) {
       const item = await getNewsById(id);
@@ -51,6 +56,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const created = await createNews({
       title: body.title,
@@ -73,6 +80,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     if (!body.id) {
       return NextResponse.json({ error: 'ID is required' }, { status: 400 });
@@ -104,6 +113,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 

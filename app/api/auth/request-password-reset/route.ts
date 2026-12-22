@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
 
     if (user) {
       const session = await getServerSession(authOptions);
-      const isAdminRequest = Boolean(session?.user?.role === 'admin');
+      const isAdminRequest = Boolean(session?.user?.role === 'admin' && !session.user.isBot);
       const sameUserRequest = Boolean(session?.user?.email?.toLowerCase() === email);
       const isPublicSelfRequest = !session || sameUserRequest;
 

@@ -14,6 +14,7 @@ import { courseEnablesLocality, getCatalogRecordById } from '@/app/lib/db/catalo
 import { ensureCalendarSchema } from '@/app/lib/db/calendarRepository';
 import { parsePositiveAmount, sitePaymentLinkUrl } from '@/app/lib/payments/money';
 import { getStripeClient } from '@/app/lib/payments/stripeClient';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 function isTrainingTable(value: string): value is PaymentTrainingTable {
@@ -57,6 +58,8 @@ async function validateTraining(trainingTable: PaymentTrainingTable, trainingId:
 
 export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensurePaymentLinkSchema();
     const { searchParams } = new URL(request.url);
     const data = await listPaymentLinks({
@@ -73,6 +76,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensurePaymentLinkSchema();
     await ensureCalendarSchema();
 
@@ -153,6 +158,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensurePaymentLinkSchema();
     const body = await request.json();
     const id = String(body.id || '').trim();

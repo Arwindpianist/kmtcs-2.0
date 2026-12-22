@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { updateCatalogRecord } from '@/app/lib/db/catalogRepository';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { serverLogger } from '@/app/lib/logger';
 
 type TrainingTable = 'technical_trainings' | 'non_technical_trainings';
@@ -10,6 +11,8 @@ function isTrainingTable(value: string): value is TrainingTable {
 
 export async function POST(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     const body = await request.json();
     const trainingTable = String(body.training_table || '').trim();
     const trainingId = String(body.training_id || '').trim();

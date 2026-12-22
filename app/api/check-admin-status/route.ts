@@ -1,18 +1,25 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/lib/auth/options';
+import { resolveAdminActor } from '@/app/lib/auth/adminActor';
 import { runNeonQuery } from '@/app/lib/db/neon';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
+    const actor = await resolveAdminActor(request);
+    if (!actor) {
       return NextResponse.json({ success: false, isAdmin: false, error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (actor.isBot) {
+      return NextResponse.json({
+        success: true,
+        isAdmin: actor.role === 'admin' || actor.role === 'editor',
+        user: { id: actor.id, email: actor.email, role: actor.role, full_name: actor.name },
+      });
+    }
+
     const requestedUserId = body?.userId as string | undefined;
-    const userId = requestedUserId && session.user.role === 'admin' ? requestedUserId : session.user.id;
+    const userId = requestedUserId && actor.role === 'admin' ? requestedUserId : actor.id;
     
     if (!userId) {
       return NextResponse.json({

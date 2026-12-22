@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { getSession } from 'next-auth/react';
 import DataTable from '@/app/components/admin/DataTable';
 import { AdminTablePageSkeleton } from '@/app/components/skeletons/PageSkeletons';
 import { logger } from '@/app/lib/logger';
@@ -35,6 +37,7 @@ interface User {
 }
 
 export default function UsersManagement() {
+  const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +53,16 @@ export default function UsersManagement() {
   const [sendingResetForId, setSendingResetForId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    const guard = async () => {
+      const session = await getSession();
+      if (!session?.user || session.user.isBot || session.user.role !== 'admin') {
+        router.replace('/admin');
+        return;
+      }
+      fetchUsers();
+    };
+    guard();
+  }, [router]);
 
   async function fetchUsers() {
     try {

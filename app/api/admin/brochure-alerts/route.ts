@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/app/lib/auth/adminActor';
 import { ensureCalendarSchema } from '@/app/lib/db/calendarRepository';
 import { runNeonQuery } from '@/app/lib/db/neon';
 import { serverLogger } from '@/app/lib/logger';
@@ -12,8 +13,10 @@ type MissingTraining = {
   table_name: 'technical_trainings' | 'non_technical_trainings';
 };
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const denied = await denyUnlessAdmin(request);
+    if (denied) return denied;
     await ensureCalendarSchema();
 
     const [technical, nonTechnical] = await Promise.all([
